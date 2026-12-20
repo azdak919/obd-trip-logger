@@ -15,7 +15,7 @@ WORK="$(mktemp -d)"
 # Batch mode keeps the emulator running while its input stays open; the first
 # line of its output file names the pseudo-terminal it serves.
 mkfifo "$WORK/in"
-"$ELM" -s car -b "$WORK/out" < "$WORK/in" > /dev/null 2>&1 &
+(cd "$WORK" && exec "$ELM" -s car -b "$WORK/out" < "$WORK/in" > /dev/null 2>&1) &  # elm.log stays in $WORK
 ELM_PID=$!
 exec 3> "$WORK/in"
 trap 'exec 3>&-; kill "$ELM_PID" 2>/dev/null || true; rm -rf "$WORK"' EXIT

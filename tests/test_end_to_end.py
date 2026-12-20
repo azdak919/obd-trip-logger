@@ -19,7 +19,7 @@ ELM = shutil.which("elm") or str(Path(sys.executable).parent / "elm")
 @pytest.mark.skipif(not os.path.exists(ELM), reason="ELM327-emulator not installed")
 def test_logger_against_emulator(tmp_path):
     out = tmp_path / "elm.out"
-    emulator = subprocess.Popen([ELM, "-s", "car", "-b", str(out)], stdin=subprocess.PIPE,
+    emulator = subprocess.Popen([ELM, "-s", "car", "-b", str(out)], stdin=subprocess.PIPE, cwd=tmp_path,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(40):

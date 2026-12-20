@@ -7,3 +7,4 @@ config/adapter.mac
 __pycache__/
 .venv/
 .pytest_cache/
+elm.log*
