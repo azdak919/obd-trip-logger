@@ -1,0 +1,22 @@
+{
+  "vehicle": "2014 Subaru Impreza, FB20 2.0 L",
+  "port": "/dev/rfcomm0",
+  "sample_hz": 2,
+  "pids": [
+    {"name": "RPM", "unit": "rpm", "description": "Engine speed"},
+    {"name": "SPEED", "unit": "km/h", "description": "Vehicle speed"},
+    {"name": "ENGINE_LOAD", "unit": "%", "description": "Calculated engine load"},
+    {"name": "COOLANT_TEMP", "unit": "degC", "description": "Engine coolant temperature"},
+    {"name": "INTAKE_TEMP", "unit": "degC", "description": "Intake air temperature"},
+    {"name": "MAF", "unit": "g/s", "description": "Mass air flow rate"},
+    {"name": "THROTTLE_POS", "unit": "%", "description": "Throttle position"},
+    {"name": "SHORT_FUEL_TRIM_1", "unit": "%", "description": "Short-term fuel trim, bank 1"},
+    {"name": "LONG_FUEL_TRIM_1", "unit": "%", "description": "Long-term fuel trim, bank 1"},
+    {"name": "O2_B1S1", "unit": "V", "description": "O2 sensor voltage, bank 1 sensor 1 (upstream)"},
+    {"name": "O2_B1S2", "unit": "V", "description": "O2 sensor voltage, bank 1 sensor 2 (downstream)"},
+    {"name": "CATALYST_TEMP_B1S1", "unit": "degC", "description": "Catalyst temperature, bank 1 sensor 1"},
+    {"name": "CONTROL_MODULE_VOLTAGE", "unit": "V", "description": "ECU supply voltage"},
+    {"name": "TIMING_ADVANCE", "unit": "deg", "description": "Ignition timing advance, cylinder 1"},
+    {"name": "FUEL_LEVEL", "unit": "%", "description": "Fuel tank level"}
+  ]
+}

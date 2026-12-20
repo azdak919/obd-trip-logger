@@ -1,0 +1,4 @@
+logs/*.csv
+logs/*.md
+__pycache__/
+.venv/
