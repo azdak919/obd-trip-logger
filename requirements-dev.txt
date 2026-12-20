@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest>=8.0
+# Emulated ELM327 for src/demo.sh and the end-to-end test.
+# License CC BY-NC-SA 4.0: fine for this personal, non-commercial use; it is
+# installed from PyPI, never copied into this repository.
+ELM327-emulator>=3.0
