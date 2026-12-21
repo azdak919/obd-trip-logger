@@ -292,7 +292,7 @@
     constructor(container, options) {
       this.container = container;
       this.options = Object.assign({ readout: "latest", endDot: false }, options || {});
-      this.syncKey = "fb20-" + (instances += 1);
+      this.syncKey = "obd-" + (instances += 1);
       this.charts = new Map();
       this.data = { times: [], series: [], refs: {} };
       this.userZoomed = false;

@@ -51,5 +51,6 @@ def bad_trip(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def config():
-    from telemetry import load_config
-    return load_config()
+    # The checks below are written against the FB20 example profile's limits.
+    from telemetry import PROFILE_DIR, load_config
+    return load_config(PROFILE_DIR / "subaru-impreza-fb20.json")

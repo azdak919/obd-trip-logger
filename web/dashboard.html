@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FB20 live telemetry</title>
+<title>OBD trip logger · live</title>
 <link rel="stylesheet" href="/uplot.css">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <main id="app">
   <div class="topbar">
-    <h1>FB20 live</h1>
+    <h1>Live</h1>
     <span id="state" class="status" data-status="missing">Waiting for data</span>
     <span class="spacer"></span>
     <button id="theme" type="button" aria-pressed="false">Night mode</button>
@@ -53,10 +53,10 @@
     const dark = theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
     themeButton.setAttribute("aria-pressed", String(dark));
   }
-  applyTheme(localStorage.getItem("fb20-theme"));
+  applyTheme(localStorage.getItem("obd-theme"));
   themeButton.addEventListener("click", () => {
     const next = themeButton.getAttribute("aria-pressed") === "true" ? "light" : "dark";
-    localStorage.setItem("fb20-theme", next);
+    localStorage.setItem("obd-theme", next);
     applyTheme(next);
   });
 
@@ -112,6 +112,7 @@
     const t = data.trip;
     const s = data.status || {};
     const items = [
+      fact("Vehicle", data.vehicle || "–"),
       fact("Trip", duration(t.duration_s)),
       fact("Distance", t.distance_km === null ? "–" : `${t.distance_km.toFixed(1)} km`),
       fact("Rows", t.rows.toLocaleString("en-CA")),

@@ -111,6 +111,7 @@ class TripReader:
             start = bisect.bisect_left(times, times[-1] - window_s)
         w_times, w_columns, _ = downsample(times[start:], {k: v[start:] for k, v in columns.items()}, MAX_POINTS)
         return {
+            "vehicle": config.get("vehicle"),
             "trip": facts,
             "status": status,
             "age_s": round(time.time() - times[-1], 1) if times else None,

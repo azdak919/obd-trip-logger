@@ -1,2 +1,11 @@
+[project]
+name = "obd-trip-logger"
+version = "0.1.0"
+description = "Read-only OBD-II trip logger for Linux and Bluetooth ELM327 adapters, with a live dashboard and offline HTML reports"
+license = "GPL-2.0-or-later"
+license-files = ["LICENSE", "web/vendor/uplot/LICENSE"]
+authors = [{ name = "Charles Tison", email = "charles.tison.1@ulaval.ca" }]
+requires-python = ">=3.11"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

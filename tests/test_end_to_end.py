@@ -28,7 +28,7 @@ def test_logger_against_emulator(tmp_path):
             time.sleep(0.25)
         pty = out.read_text().splitlines()[0].strip()
 
-        env = dict(os.environ, FB20_LOG_DIR=str(tmp_path / "logs"))
+        env = dict(os.environ, OBD_LOG_DIR=str(tmp_path / "logs"))
         logger = subprocess.Popen([sys.executable, str(ROOT / "src" / "logger.py"), "--port", pty],
                                   env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         deadline = time.time() + 30

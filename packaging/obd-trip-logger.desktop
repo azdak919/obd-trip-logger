@@ -1,34 +1,34 @@
 [Desktop Entry]
 Type=Application
-Name=Subaru Telemetry
-Name[fr]=Télémétrie Subaru
+Name=OBD Trip Logger
+Name[fr]=Enregistreur de trajet OBD
 GenericName=OBD-II trip logger
 GenericName[fr]=Enregistreur OBD-II
 Comment=Log the car's OBD-II data during a trip (read-only) with a live dashboard
 Comment[fr]=Enregistre les données OBD-II de l'auto pendant un trajet (lecture seule), avec un tableau de bord en direct
-Exec=@BIN@/subaru-telemetry trip --hold
-Icon=subaru-telemetry
+Exec=@BIN@/obd-trip-logger trip --hold
+Icon=obd-trip-logger
 Terminal=true
 Categories=Utility;
-Keywords=OBD;OBD2;ELM327;car;auto;voiture;Subaru;Impreza;telemetry;télémétrie;
+Keywords=OBD;OBD2;ELM327;car;auto;voiture;telemetry;télémétrie;trip;trajet;
 Actions=demo;trips;choose-adapter;diagnose;
 
 [Desktop Action demo]
 Name=Rehearse without the car
 Name[fr]=Répétition sans l'auto
-Exec=@BIN@/subaru-telemetry demo --hold
+Exec=@BIN@/obd-trip-logger demo --hold
 
 [Desktop Action trips]
 Name=Open trips and reports
 Name[fr]=Ouvrir les trajets et rapports
-Exec=@BIN@/subaru-telemetry trips
+Exec=@BIN@/obd-trip-logger trips
 
 [Desktop Action choose-adapter]
 Name=Choose another adapter
 Name[fr]=Choisir un autre adaptateur
-Exec=@BIN@/subaru-telemetry trip --choose-adapter --hold
+Exec=@BIN@/obd-trip-logger trip --choose-adapter --hold
 
 [Desktop Action diagnose]
 Name=Diagnose a problem
 Name[fr]=Diagnostiquer un problème
-Exec=@BIN@/subaru-telemetry diagnose --hold
+Exec=@BIN@/obd-trip-logger diagnose --hold

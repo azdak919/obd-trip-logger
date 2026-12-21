@@ -78,7 +78,7 @@ def test_static_files(server, path, kind):
 
 def test_no_other_files_are_served(server):
     with pytest.raises(urllib.error.HTTPError) as error:
-        get(server + "/../config/pids_fb20.json")
+        get(server + "/../config/profiles/generic.json")
     assert error.value.code == 404
 
 

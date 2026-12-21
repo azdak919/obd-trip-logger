@@ -13,8 +13,10 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = ROOT / "config" / "pids_fb20.json"
-LOG_DIR = Path(os.environ.get("FB20_LOG_DIR") or ROOT / "logs")
+PROFILE_DIR = ROOT / "config" / "profiles"
+PROFILE = os.environ.get("OBD_PROFILE") or "generic"
+CONFIG_PATH = Path(os.environ.get("OBD_CONFIG") or PROFILE_DIR / f"{PROFILE}.json")
+LOG_DIR = Path(os.environ.get("OBD_LOG_DIR") or ROOT / "logs")
 LOG_GLOB = "trip_*.csv"
 
 DIGITS_BY_UNIT = {"rpm": 0, "km/h": 0, "°C": 0, "%": 1, "g/s": 1, "°": 1, "V": 2}

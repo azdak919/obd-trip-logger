@@ -1,65 +1,79 @@
-# subaru-telemetry
+# obd-trip-logger
 
-Read-only OBD-II logger for a 2014 Subaru Impreza (FB20),
-on Fedora with a Bluetooth ELM327 adapter bound to `/dev/rfcomm0`.
+Record a car's OBD-II data during a trip from a Linux laptop and a Bluetooth
+ELM327 adapter. While you drive, a live dashboard shows the data. Afterwards
+you get an offline HTML report with zoomable charts and three health checks.
 
-The logger sends only mode 01 (live data), mode 03 (stored trouble codes) and
-mode 07 (pending trouble codes) requests. It refuses anything else, so it can
-never clear codes or write to the ECU. While connecting, python-obd also asks
-which PIDs the car supports, including the support lists of modes 06 and 09;
-those are read-only too.
+**Strictly read-only.** The logger sends only mode 01 (live data), mode 03
+(stored trouble codes) and mode 07 (pending trouble codes) requests, and
+refuses anything else, so it can never clear codes or write to the ECU. While
+connecting, python-obd also asks which PIDs the car supports, including the
+support lists of modes 06 and 09; those are read-only too.
+
+> Status: works end to end against an emulated ELM327 (see *Rehearse*).
+> Real-car reports are welcome.
 
 | Piece | What it does |
 |-------|--------------|
-| `src/trip.sh` | One command for the trip: binds the adapter, opens the live dashboard, logs with sleep and lid-close blocked, then writes the summary and the report |
-| `src/logger.py` | Reads trouble codes, then logs every supported PID at ~2 Hz to `logs/trip_YYYYMMDD_HHMMSS.csv`; reconnects by itself after a Bluetooth drop |
-| `src/dashboard.py` | Live page at <http://127.0.0.1:8327>: checks, trouble codes, one chart per PID (drag to zoom) |
-| `src/analyze.py` | Markdown summary: min/mean/max/std per PID and three health flags |
-| `src/report.py` | Self-contained HTML report (works offline; can be sent to a mechanic) |
-| `src/demo.sh` | Rehearsal at home with an emulated ELM327 |
-| `src/connect_bt.sh` | Binds the adapter's MAC to `/dev/rfcomm0` |
+| `src/trip.sh` | One command for a trip: binds the adapter, opens the live dashboard, logs with sleep and lid-close blocked, then writes the summary and the report |
+| `src/logger.py` | Reads trouble codes, then logs every supported PID at ~2 Hz to `logs/trip_YYYYMMDD_HHMMSS.csv`; reconnects by itself after a Bluetooth drop; terminal panel with live values and checks |
+| `src/dashboard.py` | Live page at <http://127.0.0.1:8327>: checks, trouble codes, one chart per PID |
+| `src/report.py` | Self-contained HTML report that works offline and can be sent to a mechanic |
+| `src/analyze.py` | Markdown summary: min/mean/max/std per PID and the health checks |
 | `src/diagnose.py` | Checks the setup and saves a troubleshooting file |
+| `src/demo.sh` | Rehearsal without a car, with an emulated ELM327 |
+| `src/connect_bt.sh` | Binds the adapter's Bluetooth address to `/dev/rfcomm0` |
+| `config/profiles/` | Vehicle profiles: PIDs to log and check limits |
+| `packaging/` | Installs a standalone copy with an app-menu entry |
 
-## Setup (once)
+## Requirements
+
+- Linux with BlueZ and systemd. Tested on Fedora; the package names below are Fedora's.
+- Python 3.11 or later.
+- A **Bluetooth Classic (SPP)** ELM327 adapter. BLE-only adapters do not work with `rfcomm`.
+- A car with an OBD-II port (most cars from 1996 in the US, 1998 in Canada, 2001 in the EU).
+
+## Setup
 
 ```bash
-sudo dnf install bluez-deprecated python3   # bluez-deprecated provides rfcomm
-sudo usermod -aG dialout "$USER"            # access to /dev/rfcomm0; log out and back in
+sudo dnf install bluez bluez-deprecated python3   # bluez-deprecated provides rfcomm
+sudo usermod -aG dialout "$USER"                  # access to /dev/rfcomm0; log out and back in
 
+git clone https://github.com/azdak919/obd-trip-logger.git
+cd obd-trip-logger
 python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt   # or requirements.txt, without the demo and tests
+.venv/bin/pip install -r requirements-dev.txt     # or requirements.txt, without the demo and tests
 ```
 
-Pair the adapter with the ignition on (the PIN is usually `1234` or `0000`):
+Pair the adapter once, with the ignition on: Settings → Bluetooth, or
+`bluetoothctl` (`scan on`, `pair <MAC>`, `trust <MAC>`). The PIN is usually
+`1234` or `0000`.
+
+### Vehicle profile
+
+A profile is a JSON file in `config/profiles/`: the vehicle's name, the PIDs to
+log and the check limits. `generic` is the default; `subaru-impreza-fb20` is an
+example tuned for one car. Pick one with `OBD_PROFILE=<name>`, or at install
+time (below). Copy `generic.json` to make yours. PIDs the car does not support
+are skipped automatically.
+
+### Install as an app (optional)
 
 ```bash
-bluetoothctl
-  power on
-  scan on        # note the MAC of the OBDII / ELM327 device
-  pair <MAC>
-  trust <MAC>
-  quit
+packaging/install.sh --profile generic
 ```
 
-The adapter must be Bluetooth Classic (SPP). BLE-only adapters do not work with `rfcomm`.
+This puts a standalone copy in `~/.local/share/obd-trip-logger/app` (with its
+own Python environment), an `obd-trip-logger` command, and **OBD Trip Logger**
+in the app menu (« Enregistreur de trajet OBD » in French). Clicking it starts
+a trip in a terminal window. The first time, it lists the paired Bluetooth
+devices so you can pick the adapter; it is remembered after that. Right-click
+the icon for the rehearsal, the trips folder, another adapter or a diagnosis.
 
-## Install as an app (optional)
-
-```bash
-packaging/install.sh
-```
-
-This puts a standalone copy in `~/.local/share/subaru-telemetry/app` (with its own
-Python environment), a `subaru-telemetry` command, and **Télémétrie Subaru** in the
-app menu. Clicking it runs the trip in a terminal window. The first time, it lists
-the paired Bluetooth devices so you can pick the adapter; it is remembered after
-that. Right-click the icon for: rehearsal without the car, the trips and reports
-folder (`~/.local/share/subaru-telemetry/trajets`), and choosing another adapter.
-
-Run `packaging/install.sh` again to update the installed copy (trips are kept);
+Run the installer again to update the copy (trips are kept);
 `packaging/uninstall.sh` removes it (`--purge` also deletes the trips).
 
-## Rehearse at home
+## Rehearse
 
 ```bash
 src/demo.sh
@@ -67,44 +81,40 @@ src/demo.sh
 
 An emulated car feeds the real logger and dashboard. Its values are random, so
 odd numbers and flags are expected. Press `Ctrl+C` after a minute: the summary
-and the HTML report should appear, as they will after the trip.
+and the HTML report appear, as they will after a real trip.
 
-## Road trip
+## On the road
 
-Before leaving: charge the laptop and the external battery, and plug the laptop
-into the battery before starting.
-
-1. Plug in the adapter and start the engine.
-2. Start everything:
+1. Plug in the adapter and start the engine. If the laptop runs on an external
+   battery, plug it in before starting.
+2. Start the trip:
 
    ```bash
-   src/trip.sh           # or click Télémétrie Subaru in the app menu
+   src/trip.sh            # or click OBD Trip Logger in the app menu
    ```
 
    The first time, pick the adapter in the list of paired devices (or pass its
-   MAC: `src/trip.sh <MAC>`). The terminal prints the stored and pending trouble codes and the PIDs the
-   ECU does not support. The dashboard opens in the browser. Wait for
-   **Logging** at the top of it, then drive.
+   address: `src/trip.sh <MAC>`). The terminal shows the stored and pending
+   trouble codes and the PIDs the car does not support, then a live panel. The
+   dashboard opens in the browser; wait for **Logging**, then drive.
 3. On arrival, press `Ctrl+C` **before** turning off the ignition: the logger
    reads the trouble codes once more, then the summary is printed and the HTML
-   report opens. Everything is in `logs/`.
+   report opens.
 4. Unplug the adapter: many ELM327 clones never sleep and slowly drain the battery.
 
 Each row is written to disk as soon as it is read, so a crash keeps everything
 logged so far. If the Bluetooth link drops, the logger retries every 5 s and
-continues the same file; the dashboard shows **Reconnecting** meanwhile.
+continues the same file. The laptop can stay closed: `trip.sh` blocks sleep and
+the lid switch with `systemd-inhibit` while the logger runs.
 
-The laptop can stay closed: `trip.sh` blocks sleep and the lid switch with
-`systemd-inhibit` while the logger runs, and releases them when it stops.
+A passenger runs the laptop. The driver keeps their eyes on the road.
 
-The passenger runs the laptop. The driver keeps their eyes on the road.
-
-### Watching from a phone (optional)
+### Watching from a phone
 
 Connect the laptop to the phone's hotspot, then:
 
 ```bash
-sudo firewall-cmd --add-port=8327/tcp    # until the next reboot
+sudo firewall-cmd --add-port=8327/tcp    # Fedora; until the next reboot
 LAN=1 src/trip.sh
 ```
 
@@ -120,50 +130,44 @@ src/connect_bt.sh <MAC>
 .venv/bin/python src/report.py logs/trip_YYYYMMDD_HHMMSS.csv
 ```
 
+## What the checks flag
+
+| Check | Generic limit | Points to |
+|-------|---------------|-----------|
+| Mean `LONG_FUEL_TRIM_1`, engine running | more than ±10 % | intake leak, MAF sensor, injectors |
+| Max `COOLANT_TEMP` | above 105 °C | coolant level, thermostat, fans, water pump |
+| Min `CONTROL_MODULE_VOLTAGE`, engine running | below 13.0 V | alternator, battery, connections |
+
+"Engine running" means RPM above 400, so readings taken before the engine
+starts do not raise false alarms. Each profile sets its own limits. Cars with
+ECU-controlled charging may dip below 13 V while cruising; confirm a voltage
+flag with a multimeter before replacing anything.
+
 ## When something goes wrong
 
 Every run writes a diagnostic log: versions, the adapter handshake, trouble
 codes, reconnects, errors with their tracebacks, and every 5 minutes the rate,
 the PIDs that came back empty and how long each one takes to answer. The 30
 newest are kept in `diagnostics/`, next to the trips (`logs/diagnostics/` in the
-repository, `~/.local/share/subaru-telemetry/trajets/diagnostics/` once installed).
-The logger prints the path when it starts.
+repository, `~/.local/share/obd-trip-logger/trips/diagnostics/` once installed).
 
 ```bash
-subaru-telemetry diagnose            # or right-click the app: Diagnose a problem
-.venv/bin/python src/diagnose.py     # from the repository
+obd-trip-logger diagnose               # installed copy, or right-click the app
+.venv/bin/python src/diagnose.py       # from the repository
 ```
 
-This checks Bluetooth, permissions, the adapter and the Python packages, then
-saves everything, with the end of the latest log, to `diagnostics/diagnose_*.txt`.
-Hand that file, or the whole `diagnostics/` folder, to Claude Code.
-
-## What the checks flag
-
-| Check | Limit | Points to |
-|-------|-------|-----------|
-| Mean `LONG_FUEL_TRIM_1`, engine running | more than ±8 % | intake leak, MAF sensor, injectors |
-| Max `COOLANT_TEMP` | above 100 °C | coolant level, thermostat, fans, water pump |
-| Min `CONTROL_MODULE_VOLTAGE`, engine running | below 13.0 V | alternator, battery, connections |
-
-"Engine running" means RPM above 400, so readings taken before the engine
-starts do not raise false alarms. The limits live in `config/pids_fb20.json`.
+This checks Bluetooth, permissions, the adapter, the profile and the Python
+packages, then saves everything, with the end of the latest log, to
+`diagnostics/diagnose_*.txt`. Attach that file to a bug report.
 
 ## Notes
 
 - Sampling targets ~2 Hz. A Bluetooth ELM327 answers one PID at a time, so with
-  15 PIDs the real rate is often lower; the logger prints it every 30 s.
-- `O2_B1S1` may be reported as unsupported: the FB20 likely uses a wideband
-  air/fuel sensor upstream, which the ECU does not expose as a plain O2 voltage.
-- In winter the engine takes longer to warm up; the coolant chart shows when
-  the thermostat opens.
+  15 PIDs the real rate is often lower; the diagnostic log shows the time each PID takes.
 - Distance is integrated from the speed PID; gaps longer than 10 s are skipped.
-- Logger options: `--port`, `--hz`, `--config`, `--verbose` (see `src/logger.py --help`).
 - In the charts, hover to read every value at one moment, drag across a chart to
-  zoom all of them, double-click to zoom out. Arrow keys work on a focused chart.
-- Third-party code: [uPlot](https://github.com/leeoniya/uPlot) (MIT) is vendored
-  in `web/vendor/uplot/` so the report works offline; [Rich](https://github.com/Textualize/rich)
-  (MIT) draws the terminal view.
+  zoom all of them, and double-click to zoom out. The arrow keys work on a focused chart.
+- Logger options: `--port`, `--hz`, `--config`, `--verbose` (see `src/logger.py --help`).
 
 ## Tests
 
@@ -171,5 +175,23 @@ starts do not raise false alarms. The limits live in `config/pids_fb20.json`.
 .venv/bin/pytest
 ```
 
-The end-to-end test runs the real logger against ELM327-emulator
-(CC BY-NC-SA 4.0, installed from PyPI for this personal use, never copied here).
+The end-to-end test runs the real logger against ELM327-emulator.
+
+## License
+
+Copyright © 2026 Charles Tison.
+
+obd-trip-logger is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, either **version 2 of the License, or (at your option) any
+later version** (`GPL-2.0-or-later`). See [`LICENSE`](LICENSE). This choice
+stays compatible with python-obd, which is GPL-2.0-only.
+
+Third-party code and tools:
+
+- [uPlot](https://github.com/leeoniya/uPlot), MIT, vendored in `web/vendor/uplot/` with its license so reports work offline.
+- [python-obd](https://github.com/brendan-w/python-OBD) (GPL-2.0), [Rich](https://github.com/Textualize/rich) (MIT),
+  [pandas](https://pandas.pydata.org/) (BSD-3-Clause), [pySerial](https://github.com/pyserial/pyserial) (BSD),
+  [tabulate](https://github.com/astanin/python-tabulate) (MIT): installed from PyPI.
+- [ELM327-emulator](https://github.com/Ircama/ELM327-emulator) (CC BY-NC-SA 4.0): used only by the demo and the tests,
+  installed from PyPI, never shipped here. Its license forbids commercial use.

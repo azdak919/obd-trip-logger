@@ -12,17 +12,17 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 PY="$ROOT/.venv/bin/python"
 export PYTHONUNBUFFERED=1
-MAC_FILE="${FB20_MAC_FILE:-$ROOT/config/adapter.mac}"
-LOG_DIR="${FB20_LOG_DIR:-$ROOT/logs}"
-DIAG_DIR="${FB20_DIAG_DIR:-$LOG_DIR/diagnostics}"
+MAC_FILE="${OBD_MAC_FILE:-$ROOT/config/adapter.mac}"
+LOG_DIR="${OBD_LOG_DIR:-$ROOT/logs}"
+DIAG_DIR="${OBD_DIAG_DIR:-$LOG_DIR/diagnostics}"
 
 # One diagnostic log per run, shared with the logger, dashboard and reports.
 mkdir -p "$DIAG_DIR"
-if [[ -z ${FB20_SESSION_LOG:-} ]]; then
-    export FB20_SESSION_LOG="$DIAG_DIR/$(date +%Y%m%d_%H%M%S)_trip.log"
+if [[ -z ${OBD_SESSION_LOG:-} ]]; then
+    export OBD_SESSION_LOG="$DIAG_DIR/$(date +%Y%m%d_%H%M%S)_trip.log"
 fi
 log() {
-    printf '%s INFO    trip.sh: %s\n' "$(date '+%Y-%m-%d %H:%M:%S.000')" "$*" >> "$FB20_SESSION_LOG"
+    printf '%s INFO    trip.sh: %s\n' "$(date '+%Y-%m-%d %H:%M:%S.000')" "$*" >> "$OBD_SESSION_LOG"
 }
 log "start: args=[$*] NO_BIND=${NO_BIND:-} PORT=${PORT:-} LAN=${LAN:-} user=$USER groups=[$(id -nG)]"
 trap 'log "exit status $?"' EXIT
@@ -73,7 +73,7 @@ if [[ -z ${NO_BIND:-} ]]; then
         exit 2
     fi
     log "adapter $MAC: $(bluetoothctl info "$MAC" 2>&1 | grep -E 'Name|Paired|Trusted|Connected' | tr -s ' \t\n' ' ')"
-    "$ROOT/src/connect_bt.sh" "$MAC" 2>&1 | tee -a "$FB20_SESSION_LOG"
+    "$ROOT/src/connect_bt.sh" "$MAC" 2>&1 | tee -a "$OBD_SESSION_LOG"
     # Remember the adapter only once it binds.
     mkdir -p "$(dirname "$MAC_FILE")"
     echo "$MAC" > "$MAC_FILE"
@@ -93,7 +93,7 @@ if [[ -z ${NO_BROWSER:-} ]] && command -v xdg-open >/dev/null 2>&1 && [[ -n ${DI
 fi
 
 echo "Sleep and lid-close are blocked while the logger runs. Ctrl+C stops it."
-systemd-inhibit --what=sleep:idle:handle-lid-switch --who="subaru-telemetry" \
+systemd-inhibit --what=sleep:idle:handle-lid-switch --who="obd-trip-logger" \
     --why="OBD-II trip logging" "$PY" "$ROOT/src/logger.py" "${LOGGER_ARGS[@]}" && LOGGER_RC=0 || LOGGER_RC=$?
 log "logger exit status $LOGGER_RC"
 if [[ $LOGGER_RC -ne 0 && -z ${NO_BIND:-} ]]; then
@@ -102,7 +102,7 @@ fi
 
 CSV="$(ls -1t "$LOG_DIR"/trip_*.csv 2>/dev/null | head -n 1 || true)"
 if [[ -z $CSV || $(wc -l < "$CSV") -lt 2 ]]; then
-    echo "No data was logged; nothing to summarize. Diagnostic log: $FB20_SESSION_LOG"
+    echo "No data was logged; nothing to summarize. Diagnostic log: $OBD_SESSION_LOG"
     exit 1
 fi
 
@@ -113,4 +113,4 @@ REPORT="${CSV%.csv}_report.html"
 if [[ -z ${NO_BROWSER:-} ]] && command -v xdg-open >/dev/null 2>&1 && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
     xdg-open "$REPORT" >/dev/null 2>&1 || true
 fi
-echo "Diagnostic log: $FB20_SESSION_LOG"
+echo "Diagnostic log: $OBD_SESSION_LOG"

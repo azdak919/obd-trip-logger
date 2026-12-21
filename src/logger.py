@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only OBD-II logger for the FB20 (2014 Subaru Impreza).
+"""Read-only OBD-II trip logger.
 
 Only mode 01 (current data), mode 03 (stored trouble codes) and mode 07
 (pending trouble codes) requests are sent. The script never clears codes,
@@ -48,7 +48,7 @@ log = logging.getLogger("logger")
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Read-only OBD-II logger (FB20).")
+    parser = argparse.ArgumentParser(description="Read-only OBD-II trip logger.")
     parser.add_argument("--port", default=None, help=f"serial port (default: config, then {DEFAULT_PORT})")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH, help="PID list (JSON)")
     parser.add_argument("--hz", type=float, default=None, help="target sample rate (default: config, then 2)")
@@ -164,6 +164,7 @@ class LiveView:
     """What the terminal shows while logging: state, counters, a few values, the three checks."""
 
     def __init__(self, config: dict, path: Path):
+        self.title = f"{config.get('label', 'OBD-II')} · OBD trip logger"
         self.meta = pid_meta(config)
         self.limits = limits(config)
         self.path = path
@@ -230,7 +231,7 @@ class LiveView:
                         self.voltage_min is not None and self.voltage_min < lim["voltage"]),
         ])
         footer = Text(f"{self.path.name} · dashboard http://127.0.0.1:8327 · Ctrl+C to stop", style="dim")
-        return Panel(Group(head, Text(""), values, Text(""), checks, footer), title="FB20 telemetry",
+        return Panel(Group(head, Text(""), values, Text(""), checks, footer), title=self.title,
                      title_align="left", border_style="green" if self.state == "logging" else "red")
 
 
@@ -289,7 +290,7 @@ def main() -> int:
     state.data["session_log"] = str(session_log) if session_log else None
     log.info("port %s, target %g Hz, csv %s", port, hz, path)
 
-    console.print(Panel.fit("[bold]FB20 telemetry[/] · read-only (modes 01, 03, 07)\n"
+    console.print(Panel.fit(f"[bold]OBD trip logger[/] · read-only (modes 01, 03, 07)\n[dim]Vehicle[/] {config.get('vehicle', '?')}\n"
                             f"[dim]Port[/] {port}   [dim]Target[/] {hz:g} Hz\n"
                             f"[dim]Diagnostic log[/] {session_log or 'none'}", border_style="blue"))
     state.update(force=True)

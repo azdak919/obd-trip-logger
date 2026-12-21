@@ -2,13 +2,14 @@ import obd
 import pytest
 
 import logger
-from telemetry import load_config
+from telemetry import PROFILE_DIR, load_config
 
 
-def test_every_configured_pid_is_a_mode_01_read():
-    names = [pid["name"] for pid in load_config()["pids"]]
-    commands = logger.resolve_commands(names)
-    assert len(commands) == 15
+@pytest.mark.parametrize("profile", sorted(PROFILE_DIR.glob("*.json")), ids=lambda p: p.stem)
+def test_every_profile_pid_is_a_mode_01_read(profile):
+    config = load_config(profile)
+    assert {"label", "vehicle", "checks", "pids"} <= set(config)
+    commands = logger.resolve_commands([pid["name"] for pid in config["pids"]])
     assert {cmd.command[:2] for cmd in commands} == {b"01"}
 
 

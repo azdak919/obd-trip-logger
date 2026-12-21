@@ -1,5 +1,7 @@
 {
+  "label": "Impreza FB20",
   "vehicle": "2014 Subaru Impreza, FB20 2.0 L",
+  "notes": "O2_B1S1 is often unsupported: the FB20 likely uses a wideband air/fuel sensor upstream.",
   "port": "/dev/rfcomm0",
   "sample_hz": 2,
   "checks": {

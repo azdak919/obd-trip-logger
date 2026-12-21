@@ -1,7 +1,7 @@
 """Session log for troubleshooting.
 
 Every run (trip, demo, dashboard, analysis) appends to one plain-text log in
-<trips folder>/diagnostics/. trip.sh exports FB20_SESSION_LOG so the logger,
+<trips folder>/diagnostics/. trip.sh exports OBD_SESSION_LOG so the logger,
 the dashboard and the reports of one trip share a file. The 30 newest logs
 are kept.
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 
 from telemetry import LOG_DIR, ROOT
 
-DIAG_DIR = Path(os.environ.get("FB20_DIAG_DIR") or LOG_DIR / "diagnostics")
+DIAG_DIR = Path(os.environ.get("OBD_DIAG_DIR") or LOG_DIR / "diagnostics")
 KEEP_LOGS = 30
 FORMAT = "%(asctime)s.%(msecs)03d %(levelname)-7s %(name)s: %(message)s"
 DATEFMT = "%Y-%m-%d %H:%M:%S"
@@ -67,7 +67,7 @@ def setup(component: str) -> tuple[logging.Logger, Path | None]:
     if _session_path is not None:
         return log, _session_path
     try:
-        path = Path(os.environ.get("FB20_SESSION_LOG") or DIAG_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_{component}.log")
+        path = Path(os.environ.get("OBD_SESSION_LOG") or DIAG_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_{component}.log")
         path.parent.mkdir(parents=True, exist_ok=True)
         handler = logging.FileHandler(path, encoding="utf-8")
     except OSError as error:
@@ -85,7 +85,7 @@ def setup(component: str) -> tuple[logging.Logger, Path | None]:
     log.info("start %s | app %s | python %s | %s", component, app_version(), platform.python_version(), platform.platform())
     log.info("packages: %s", versions)
     log.info("argv: %s", " ".join(sys.argv))
-    log.info("env: %s", {k: v for k, v in os.environ.items() if k.startswith("FB20_") or k in ("PORT", "NO_BIND", "LAN")})
+    log.info("env: %s", {k: v for k, v in os.environ.items() if k.startswith("OBD_") or k in ("PORT", "NO_BIND", "LAN")})
 
     previous_hook = sys.excepthook
 

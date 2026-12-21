@@ -143,7 +143,7 @@ def build_html(csv_path: Path, config: dict) -> str:
     script = ("/* uPlot, MIT License, Copyright (c) 2022 Leon Sorokin */\n"
               + (WEB_DIR / "vendor" / "uplot" / "uPlot.iife.min.js").read_text(encoding="utf-8") + "\n"
               + (WEB_DIR / "charts.js").read_text(encoding="utf-8"))
-    title = f"FB20 trip report, {start:%Y-%m-%d %H:%M}"
+    title = f"Trip report, {start:%Y-%m-%d %H:%M}"
 
     return f"""<!DOCTYPE html>
 <html lang="en">

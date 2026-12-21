@@ -23,7 +23,7 @@ from rich.console import Console
 from rich.table import Table
 
 import diagnostics
-from telemetry import LOG_DIR, LOG_GLOB, ROOT
+from telemetry import CONFIG_PATH, LOG_DIR, LOG_GLOB, ROOT
 
 TAIL_LINES = 80
 DEVICE = Path("/dev/rfcomm0")
@@ -42,12 +42,13 @@ def checks() -> list[tuple[str, bool | None, str]]:
     user = pwd.getpwuid(os.getuid()).pw_name
     in_dialout = user in grp.getgrnam("dialout").gr_mem if "dialout" in {g.gr_name for g in grp.getgrall()} else False
     active_groups = {grp.getgrgid(g).gr_name for g in os.getgroups()}
-    mac_file = Path(os.environ.get("FB20_MAC_FILE") or ROOT / "config" / "adapter.mac")
+    mac_file = Path(os.environ.get("OBD_MAC_FILE") or ROOT / "config" / "adapter.mac")
     mac = mac_file.read_text().strip() if mac_file.is_file() else ""
     info = run("bluetoothctl", "info", mac) if mac else ""
 
     rows = [
         ("App version", None, diagnostics.app_version()),
+        ("Vehicle profile", CONFIG_PATH.is_file() or None, str(CONFIG_PATH)),
         ("Python", None, f"{platform.python_version()} ({sys.executable})"),
         ("Packages", None, ", ".join(f"{k} {v}" for k, v in diagnostics.package_versions().items())),
         ("rfcomm installed", shutil.which("rfcomm") is not None, shutil.which("rfcomm") or "sudo dnf install bluez-deprecated"),
@@ -71,7 +72,7 @@ def checks() -> list[tuple[str, bool | None, str]]:
 def main() -> int:
     diagnostics.setup("diagnose")
     console = Console(highlight=False, record=True)
-    console.print(f"[bold]FB20 telemetry diagnosis[/] · {datetime.now():%Y-%m-%d %H:%M:%S}")
+    console.print(f"[bold]OBD trip logger diagnosis[/] · {datetime.now():%Y-%m-%d %H:%M:%S}")
 
     table = Table(show_header=False, box=None, padding=(0, 1))
     table.add_column(width=2)
