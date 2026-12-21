@@ -11,6 +11,10 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+from rich.console import Console
+from rich.markdown import Markdown
+
+import diagnostics
 
 from telemetry import evaluate_checks, limits, load_config, pid_meta, trip_facts
 
@@ -95,6 +99,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Summarize a logger CSV as Markdown.")
     parser.add_argument("csv", type=Path, help="CSV written by src/logger.py")
     args = parser.parse_args()
+    log, _ = diagnostics.setup("analyze")
 
     if not args.csv.is_file():
         sys.exit(f"error: {args.csv} not found")
@@ -102,7 +107,11 @@ def main() -> int:
     report = build_report(args.csv, load_config())
     out = args.csv.with_name(f"{args.csv.stem}_summary.md")
     out.write_text(report, encoding="utf-8")
-    print(report)
+    log.info("summary written to %s", out)
+    if sys.stdout.isatty():
+        Console().print(Markdown(report))
+    else:
+        print(report)
     print(f"Saved to {out}")
     return 0
 

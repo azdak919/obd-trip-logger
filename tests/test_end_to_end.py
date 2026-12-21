@@ -54,3 +54,8 @@ def test_logger_against_emulator(tmp_path):
     assert state["state"] == "stopped"
     assert state["rows"] == len(rows) - 1
     assert "RPM" in state["supported"]
+    session = list((logs / "diagnostics").glob("*_logger.log"))
+    assert len(session) == 1
+    text = session[0].read_text()
+    assert "connected on" in text and "supported:" in text and "stopped:" in text
+    assert "obd." in text  # python-obd's handshake is in the file, not in the terminal

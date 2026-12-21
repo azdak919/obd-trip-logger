@@ -14,12 +14,13 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
+import diagnostics
 from analyze import compute_stats, epoch_times, load_frame, numeric_columns, to_columns
 from telemetry import (ROOT, chart_payload, downsample, evaluate_checks, limits, load_config, pid_meta,
                        trip_facts)
 
 WEB_DIR = ROOT / "web"
-MAX_POINTS = 2400
+MAX_POINTS = 20000
 STATUS_LABEL = {"ok": "OK", "flag": "Check", "missing": "Not logged"}
 
 
@@ -137,8 +138,11 @@ def build_html(csv_path: Path, config: dict) -> str:
 
     sampling_note = (f"Charts show averages over about {bucket_s:.0f} s; the tables use every sample."
                      if bucket_s else "Charts show every sample.")
-    style = (WEB_DIR / "style.css").read_text(encoding="utf-8")
-    script = (WEB_DIR / "charts.js").read_text(encoding="utf-8")
+    style = (WEB_DIR / "vendor" / "uplot" / "uPlot.min.css").read_text(encoding="utf-8") \
+        + (WEB_DIR / "style.css").read_text(encoding="utf-8")
+    script = ("/* uPlot, MIT License, Copyright (c) 2022 Leon Sorokin */\n"
+              + (WEB_DIR / "vendor" / "uplot" / "uPlot.iife.min.js").read_text(encoding="utf-8") + "\n"
+              + (WEB_DIR / "charts.js").read_text(encoding="utf-8"))
     title = f"FB20 trip report, {start:%Y-%m-%d %H:%M}"
 
     return f"""<!DOCTYPE html>
@@ -163,7 +167,7 @@ def build_html(csv_path: Path, config: dict) -> str:
   <div class="card codes-grid">{''.join(codes)}</div>
 
   <h2>Charts</h2>
-  <p class="muted">Hover a chart, or focus it and use the arrow keys, to read every value at one moment. {escape(sampling_note)}</p>
+  <p class="muted">Hover a chart to read every value at one moment; drag across one to zoom all of them, double-click to zoom out. {escape(sampling_note)}</p>
   <div class="charts" id="charts"></div>
 
   <h2>Statistics</h2>
@@ -189,11 +193,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Build a self-contained HTML trip report.")
     parser.add_argument("csv", type=Path, help="CSV written by src/logger.py")
     args = parser.parse_args()
+    log, _ = diagnostics.setup("report")
     if not args.csv.is_file():
         sys.exit(f"error: {args.csv} not found")
 
     out = args.csv.with_name(f"{args.csv.stem}_report.html")
     out.write_text(build_html(args.csv, load_config()), encoding="utf-8")
+    log.info("report written to %s", out)
     print(f"Report: {out}")
     return 0
 

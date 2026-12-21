@@ -5,17 +5,20 @@ on Fedora with a Bluetooth ELM327 adapter bound to `/dev/rfcomm0`.
 
 The logger sends only mode 01 (live data), mode 03 (stored trouble codes) and
 mode 07 (pending trouble codes) requests. It refuses anything else, so it can
-never clear codes or write to the ECU.
+never clear codes or write to the ECU. While connecting, python-obd also asks
+which PIDs the car supports, including the support lists of modes 06 and 09;
+those are read-only too.
 
 | Piece | What it does |
 |-------|--------------|
 | `src/trip.sh` | One command for the trip: binds the adapter, opens the live dashboard, logs with sleep and lid-close blocked, then writes the summary and the report |
 | `src/logger.py` | Reads trouble codes, then logs every supported PID at ~2 Hz to `logs/trip_YYYYMMDD_HHMMSS.csv`; reconnects by itself after a Bluetooth drop |
-| `src/dashboard.py` | Live page at <http://127.0.0.1:8327>: checks, trouble codes, one chart per PID |
+| `src/dashboard.py` | Live page at <http://127.0.0.1:8327>: checks, trouble codes, one chart per PID (drag to zoom) |
 | `src/analyze.py` | Markdown summary: min/mean/max/std per PID and three health flags |
 | `src/report.py` | Self-contained HTML report (works offline; can be sent to a mechanic) |
 | `src/demo.sh` | Rehearsal at home with an emulated ELM327 |
 | `src/connect_bt.sh` | Binds the adapter's MAC to `/dev/rfcomm0` |
+| `src/diagnose.py` | Checks the setup and saves a troubleshooting file |
 
 ## Setup (once)
 
@@ -117,6 +120,24 @@ src/connect_bt.sh <MAC>
 .venv/bin/python src/report.py logs/trip_YYYYMMDD_HHMMSS.csv
 ```
 
+## When something goes wrong
+
+Every run writes a diagnostic log: versions, the adapter handshake, trouble
+codes, reconnects, errors with their tracebacks, and every 5 minutes the rate,
+the PIDs that came back empty and how long each one takes to answer. The 30
+newest are kept in `diagnostics/`, next to the trips (`logs/diagnostics/` in the
+repository, `~/.local/share/subaru-telemetry/trajets/diagnostics/` once installed).
+The logger prints the path when it starts.
+
+```bash
+subaru-telemetry diagnose            # or right-click the app: Diagnose a problem
+.venv/bin/python src/diagnose.py     # from the repository
+```
+
+This checks Bluetooth, permissions, the adapter and the Python packages, then
+saves everything, with the end of the latest log, to `diagnostics/diagnose_*.txt`.
+Hand that file, or the whole `diagnostics/` folder, to Claude Code.
+
 ## What the checks flag
 
 | Check | Limit | Points to |
@@ -138,6 +159,11 @@ starts do not raise false alarms. The limits live in `config/pids_fb20.json`.
   the thermostat opens.
 - Distance is integrated from the speed PID; gaps longer than 10 s are skipped.
 - Logger options: `--port`, `--hz`, `--config`, `--verbose` (see `src/logger.py --help`).
+- In the charts, hover to read every value at one moment, drag across a chart to
+  zoom all of them, double-click to zoom out. Arrow keys work on a focused chart.
+- Third-party code: [uPlot](https://github.com/leeoniya/uPlot) (MIT) is vendored
+  in `web/vendor/uplot/` so the report works offline; [Rich](https://github.com/Textualize/rich)
+  (MIT) draws the terminal view.
 
 ## Tests
 

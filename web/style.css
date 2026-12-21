@@ -125,6 +125,11 @@ button[aria-pressed="true"] { border-color: var(--text-secondary); font-weight: 
 .chart-card .dot { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
 .chart-card .crosshair { stroke: var(--text-secondary); stroke-width: 1; shape-rendering: crispEdges; }
 .chart-card .empty { fill: var(--text-secondary); font-size: 13px; }
+.chart-card .plot { min-height: 150px; border-radius: 4px; }
+.chart-card .plot.empty { display: flex; align-items: center; padding-left: 48px; color: var(--text-secondary); font-size: 13px; }
+.chart-card .uplot { font-family: inherit; }
+.chart-card .u-cursor-x { border-right: 1px solid var(--text-secondary); }
+.chart-card .u-select { background: color-mix(in srgb, var(--series-1) 14%, transparent); }
 .stale .charts, .stale .checks { opacity: 0.6; }
 
 /* Table view */

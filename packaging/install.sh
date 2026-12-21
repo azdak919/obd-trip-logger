@@ -28,6 +28,9 @@ done
 rm -f "$APP/config/adapter.mac"
 find "$APP" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp "$REPO/requirements.txt" "$REPO/requirements-dev.txt" "$APP/"
+# Stamp the installed copy so diagnostic logs say which code ran.
+VERSION="$(git -C "$REPO" describe --always --dirty 2>/dev/null || echo unknown)"
+echo "git $VERSION ($(git -C "$REPO" branch --show-current 2>/dev/null || true)), installed $(date '+%Y-%m-%d %H:%M')" > "$APP/VERSION"
 chmod +x "$APP"/src/*.sh "$APP"/src/*.py
 
 # Python environment: rebuilt if missing or broken (for example after a Python upgrade).

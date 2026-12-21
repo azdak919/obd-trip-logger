@@ -69,7 +69,8 @@ def test_whole_trip_window(server):
     assert len(data["chart"]["times"]) == 400
 
 
-@pytest.mark.parametrize("path, kind", [("/", "text/html"), ("/charts.js", "text/javascript"), ("/style.css", "text/css")])
+@pytest.mark.parametrize("path, kind", [("/", "text/html"), ("/charts.js", "text/javascript"), ("/style.css", "text/css"),
+                                        ("/uplot.js", "text/javascript"), ("/uplot.css", "text/css")])
 def test_static_files(server, path, kind):
     status, content_type, _ = get(server + path)
     assert status == 200 and content_type.startswith(kind)

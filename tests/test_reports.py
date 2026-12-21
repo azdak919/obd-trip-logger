@@ -19,6 +19,7 @@ def test_html_report_is_self_contained(bad_trip, config):
     # Works offline: no external scripts, styles or images.
     assert not re.search(r"""(src|href)=["']?https?://""", html)
     assert "<style>" in html and "TelemetryCharts" in html
+    assert "uPlot, MIT License" in html and "var uPlot=" in html
     data = json.loads(re.search(r'<script type="application/json" id="trip-data">(.*?)</script>', html, re.S).group(1))
     assert len(data["times"]) == 400
     assert {s["name"] for s in data["series"]} >= {"RPM", "COOLANT_TEMP"}

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FB20 live telemetry</title>
+<link rel="stylesheet" href="/uplot.css">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -31,9 +32,10 @@
     <button type="button" data-window="0">Whole trip</button>
   </div>
   <div class="charts" id="charts"></div>
-  <p class="muted" style="margin-top:12px">Hover a chart, or focus it and use the arrow keys, to read every value at one moment.
+  <p class="muted" style="margin-top:12px">Hover a chart to read every value at one moment; drag across one to zoom all of them, double-click to zoom out.
     For the passenger: the driver keeps their eyes on the road.</p>
 </main>
+<script src="/uplot.js"></script>
 <script src="/charts.js"></script>
 <script>
 (function () {

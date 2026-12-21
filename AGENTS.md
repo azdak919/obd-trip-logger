@@ -42,8 +42,23 @@ Ne pas casser :
 - **Lecture seule.** `READ_ONLY_MODES` dans `src/logger.py` (modes 01, 03, 07). Jamais de
   mode 04 (effacer les codes), 08 ni d’écriture. Les tests le vérifient.
 - Le CSV est écrit et vidé sur disque à chaque ligne (résistance aux pannes).
-- Le rapport HTML reste autonome et fonctionne hors ligne (pas de CDN).
+- Le rapport HTML reste autonome et fonctionne hors ligne (pas de CDN) : uPlot est copié dans
+  `web/vendor/uplot/` avec sa licence MIT.
 - `logs/` n’est jamais commité (données de trajet).
+
+## Dépannage (lire d'abord)
+
+Quand l'humain dit que « ça ne marche pas » :
+
+1. Journaux de session : `~/.local/share/subaru-telemetry/trajets/diagnostics/*.log`
+   (copie installée) ou `logs/diagnostics/` (dépôt). Un fichier par lancement ; le
+   handshake python-obd y est en DEBUG, puis bilan toutes les 5 min (débit, PID vides,
+   temps de réponse par PID), reconnexions et tracebacks.
+2. `diagnose_*.txt` au même endroit (`subaru-telemetry diagnose`) : Bluetooth, groupe
+   dialout, adaptateur, versions, fin du dernier journal.
+3. Chaque trajet : `trip_*.csv` + `trip_*.json` (état, codes, PID non pris en charge).
+4. La copie installée ne suit pas le dépôt : après un correctif, relancer
+   `packaging/install.sh` (le fichier `app/VERSION` dit quel commit tourne).
 
 ## Ledger (optionnel)
 

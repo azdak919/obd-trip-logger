@@ -12,6 +12,7 @@ import argparse
 import bisect
 import csv
 import json
+import logging
 import socket
 import sys
 import threading
@@ -21,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import diagnostics
 from telemetry import (ROOT, LOG_DIR, chart_payload, downsample, evaluate_checks, load_config,
                        newest_log, parse_time, to_float, trip_facts)
 
@@ -29,8 +31,12 @@ STATIC = {
     "/": ("dashboard.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/charts.js": ("charts.js", "text/javascript; charset=utf-8"),
+    "/uplot.js": ("vendor/uplot/uPlot.iife.min.js", "text/javascript; charset=utf-8"),
+    "/uplot.css": ("vendor/uplot/uPlot.min.css", "text/css; charset=utf-8"),
 }
-MAX_POINTS = 1500
+MAX_POINTS = 6000
+
+log = logging.getLogger("dashboard")
 DEFAULT_PORT = 8327
 
 
@@ -116,6 +122,15 @@ class TripReader:
 def make_handler(reader: TripReader, config: dict):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802 (http.server naming)
+            try:
+                self.route()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # the browser went away mid-answer
+            except Exception:
+                log.exception("error answering %s", self.path)
+                self.send(HTTPStatus.INTERNAL_SERVER_ERROR, "text/plain; charset=utf-8", b"error, see the diagnostic log\n")
+
+        def route(self) -> None:
             url = urlparse(self.path)
             if url.path == "/api/live":
                 try:
@@ -138,8 +153,10 @@ def make_handler(reader: TripReader, config: dict):
             self.end_headers()
             self.wfile.write(body)
 
-        def log_message(self, format, *args) -> None:  # quiet: the terminal belongs to the logger
-            pass
+        def log_message(self, format, *args) -> None:
+            # The terminal belongs to the logger; only problems go to the diagnostic log.
+            if len(args) > 1 and str(args[1])[:1] in "45":
+                log.warning("%s - %s", self.address_string(), format % args)
 
     return Handler
 
@@ -159,9 +176,11 @@ def main() -> int:
     parser.add_argument("--lan", action="store_true", help="also listen on the local network (to watch from a phone)")
     parser.add_argument("--logs", type=Path, default=LOG_DIR, help="folder with the trip CSVs")
     args = parser.parse_args()
+    diagnostics.setup("dashboard")
 
     host = "0.0.0.0" if args.lan else "127.0.0.1"
     server = ThreadingHTTPServer((host, args.port), make_handler(TripReader(args.logs), load_config()))
+    log.info("listening on %s:%d, logs %s", host, args.port, args.logs)
     print(f"Dashboard: http://127.0.0.1:{args.port}")
     if args.lan:
         address = lan_address()

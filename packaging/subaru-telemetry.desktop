@@ -11,7 +11,7 @@ Icon=subaru-telemetry
 Terminal=true
 Categories=Utility;
 Keywords=OBD;OBD2;ELM327;car;auto;voiture;Subaru;Impreza;telemetry;télémétrie;
-Actions=demo;trips;choose-adapter;
+Actions=demo;trips;choose-adapter;diagnose;
 
 [Desktop Action demo]
 Name=Rehearse without the car
@@ -27,3 +27,8 @@ Exec=@BIN@/subaru-telemetry trips
 Name=Choose another adapter
 Name[fr]=Choisir un autre adaptateur
 Exec=@BIN@/subaru-telemetry trip --choose-adapter --hold
+
+[Desktop Action diagnose]
+Name=Diagnose a problem
+Name[fr]=Diagnostiquer un problème
+Exec=@BIN@/subaru-telemetry diagnose --hold
