@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OBD trip logger · live</title>
+<link rel="stylesheet" href="/uplot.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="app">
+  <div class="topbar">
+    <h1>Live</h1>
+    <span id="state" class="status" data-status="missing">Waiting for data</span>
+    <span class="spacer"></span>
+    <button id="theme" type="button" aria-pressed="false">Night mode</button>
+  </div>
+  <div class="facts" id="facts"></div>
+
+  <h2>Checks, whole trip so far</h2>
+  <div class="checks" id="checks"></div>
+
+  <h2>Trouble codes</h2>
+  <div class="card codes-grid" id="codes"><p class="muted">Read when the logger connects.</p></div>
+
+  <h2>Live data</h2>
+  <div class="filters" role="group" aria-label="Time window">
+    <span class="muted">Window</span>
+    <button type="button" data-window="300">5 min</button>
+    <button type="button" data-window="600" aria-pressed="true">10 min</button>
+    <button type="button" data-window="1800">30 min</button>
+    <button type="button" data-window="0">Whole trip</button>
+  </div>
+  <div class="charts" id="charts"></div>
+  <p class="muted" style="margin-top:12px">Hover a chart to read every value at one moment; drag across one to zoom all of them, double-click to zoom out.
+    For the passenger: the driver keeps their eyes on the road.</p>
+</main>
+<script src="/uplot.js"></script>
+<script src="/charts.js"></script>
+<script>
+(function () {
+  "use strict";
+  const STALE_S = 10;
+  const app = document.getElementById("app");
+  const charts = new TelemetryCharts(document.getElementById("charts"), { readout: "latest", endDot: true });
+  let windowS = 600;
+
+  // Theme: follows the system until toggled; remembered on this device.
+  const themeButton = document.getElementById("theme");
+  function applyTheme(theme) {
+    if (theme) document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+    const dark = theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    themeButton.setAttribute("aria-pressed", String(dark));
+  }
+  applyTheme(localStorage.getItem("obd-theme"));
+  themeButton.addEventListener("click", () => {
+    const next = themeButton.getAttribute("aria-pressed") === "true" ? "light" : "dark";
+    localStorage.setItem("obd-theme", next);
+    applyTheme(next);
+  });
+
+  for (const button of document.querySelectorAll("[data-window]")) {
+    button.addEventListener("click", () => {
+      windowS = Number(button.dataset.window);
+      for (const b of document.querySelectorAll("[data-window]")) b.setAttribute("aria-pressed", String(b === button));
+      poll();
+    });
+  }
+
+  function text(tag, content, className) {
+    const node = document.createElement(tag);
+    node.textContent = content;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function duration(seconds) {
+    const s = Math.max(0, Math.round(seconds));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return h ? `${h} h ${String(m).padStart(2, "0")} min` : `${m} min ${String(s % 60).padStart(2, "0")} s`;
+  }
+
+  function fact(label, value) {
+    const span = document.createElement("span");
+    span.append(label + " ", text("strong", value));
+    return span;
+  }
+
+  function setState(status, label) {
+    const state = document.getElementById("state");
+    state.dataset.status = status;
+    state.textContent = label;
+  }
+
+  function renderState(data) {
+    const s = data.status || {};
+    const age = data.age_s;
+    if (!data.trip) { setState("missing", "No trip yet: start the logger"); return; }
+    if (s.state === "reconnecting") setState("critical", `Reconnecting (${s.reconnects} so far)`);
+    else if (s.state === "stopped" || s.state === "stopping") setState("missing", "Logger stopped");
+    else if (s.state === "error") setState("critical", "Logger error: see the terminal");
+    else if (age === null || age > STALE_S) setState("critical", age === null ? "No data yet" : `No new data for ${Math.round(age)} s`);
+    else setState("ok", "Logging");
+    app.classList.toggle("stale", age === null || age > STALE_S);
+  }
+
+  function renderFacts(data) {
+    const facts = document.getElementById("facts");
+    if (!data.trip) { facts.replaceChildren(); return; }
+    const t = data.trip;
+    const s = data.status || {};
+    const items = [
+      fact("Vehicle", data.vehicle || "–"),
+      fact("Trip", duration(t.duration_s)),
+      fact("Distance", t.distance_km === null ? "–" : `${t.distance_km.toFixed(1)} km`),
+      fact("Rows", t.rows.toLocaleString("en-CA")),
+      fact("Rate", `${t.rate_hz.toFixed(2)}/s`),
+      fact("Last sample", data.age_s === null ? "–" : `${data.age_s.toFixed(1)} s ago`),
+    ];
+    if (t.fuel_used_pct !== null) items.push(fact("Fuel used", `${t.fuel_used_pct.toFixed(1)} % of tank`));
+    if (s.reconnects) items.push(fact("Reconnects", String(s.reconnects)));
+    items.push(fact("File", t.csv));
+    facts.replaceChildren(...items);
+  }
+
+  function renderChecks(checks) {
+    const box = document.getElementById("checks");
+    box.replaceChildren(...checks.map((c) => {
+      const card = document.createElement("div");
+      card.className = "card check";
+      const label = { ok: "OK", flag: "Check", missing: "Not logged" }[c.status];
+      const status = text("span", label, "status");
+      status.dataset.status = c.status;
+      card.append(text("h3", c.label), text("p", c.value_text, "value"), status, text("span", "  " + c.limit_text, "limit"));
+      if (c.status === "flag") card.append(text("p", c.advice, "advice"));
+      return card;
+    }));
+  }
+
+  function codeList(title, codes) {
+    const wrap = document.createElement("div");
+    wrap.append(text("p", title, "muted"));
+    if (codes === null || codes === undefined) { wrap.append(text("p", "Not read.")); return wrap; }
+    if (!codes.length) { wrap.append(text("p", "None.")); return wrap; }
+    const list = document.createElement("ul");
+    list.className = "codes";
+    for (const [code, description] of codes) {
+      const li = document.createElement("li");
+      li.append(text("code", code), document.createTextNode(description || "(no description)"));
+      list.append(li);
+    }
+    wrap.append(list);
+    return wrap;
+  }
+
+  function renderCodes(status) {
+    const box = document.getElementById("codes");
+    if (!status || status.dtcs_start === undefined) return;
+    const parts = [codeList("Stored at start", status.dtcs_start), codeList("Pending at start", status.pending_start)];
+    if (status.dtcs_end !== null && status.dtcs_end !== undefined) {
+      parts.push(codeList("Stored at end", status.dtcs_end), codeList("Pending at end", status.pending_end));
+    }
+    if (status.unsupported && status.unsupported.length) {
+      parts.push(text("p", "Not supported by the ECU: " + status.unsupported.join(", "), "muted"));
+    }
+    box.replaceChildren(...parts);
+  }
+
+  async function poll() {
+    try {
+      const response = await fetch(`/api/live?window=${windowS}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(response.statusText);
+      const data = await response.json();
+      renderState(data);
+      renderFacts(data);
+      renderChecks(data.checks || []);
+      renderCodes(data.status);
+      if (data.chart) charts.update(data.chart);
+    } catch (error) {
+      setState("critical", "Dashboard server unreachable");
+      app.classList.add("stale");
+    }
+  }
+
+  poll();
+  setInterval(poll, 1000);
+})();
+</script>
+</body>
+</html>
