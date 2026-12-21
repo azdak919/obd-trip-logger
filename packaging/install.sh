@@ -53,7 +53,7 @@ if ! "$APP/.venv/bin/python" -c "import sys" 2>/dev/null; then
     rm -rf "$APP/.venv"
     python3 -m venv "$APP/.venv"
 fi
-"$APP/.venv/bin/pip" install --quiet --disable-pip-version-check -r "$APP/requirements.txt" "ELM327-emulator>=3.0"
+"$APP/.venv/bin/pip" install --quiet --disable-pip-version-check --prefer-binary -r "$APP/requirements.txt" "ELM327-emulator>=3.0.3"
 
 if [[ -n $PROFILE ]]; then
     echo "$PROFILE" > "$PREFIX/profile"

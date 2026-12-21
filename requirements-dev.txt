@@ -1,6 +1,9 @@
 -r requirements.txt
+# ELM327-emulator 4.x ships only as source, and its setup.py needs pkg_resources,
+# which recent setuptools removed: take the newest prebuilt wheel (3.0.3) instead.
+--prefer-binary
 pytest>=8.0
 # Emulated ELM327 for src/demo.sh and the end-to-end test.
-# License CC BY-NC-SA 4.0: fine for this personal, non-commercial use; it is
-# installed from PyPI, never copied into this repository.
-ELM327-emulator>=3.0
+# License CC BY-NC-SA 4.0 (no commercial use): only the demo and the tests need it;
+# it is installed from PyPI, never shipped in this repository.
+ELM327-emulator>=3.0.3
