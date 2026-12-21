@@ -40,6 +40,22 @@ bluetoothctl
 
 The adapter must be Bluetooth Classic (SPP). BLE-only adapters do not work with `rfcomm`.
 
+## Install as an app (optional)
+
+```bash
+packaging/install.sh
+```
+
+This puts a standalone copy in `~/.local/share/subaru-telemetry/app` (with its own
+Python environment), a `subaru-telemetry` command, and **Télémétrie Subaru** in the
+app menu. Clicking it runs the trip in a terminal window. The first time, it lists
+the paired Bluetooth devices so you can pick the adapter; it is remembered after
+that. Right-click the icon for: rehearsal without the car, the trips and reports
+folder (`~/.local/share/subaru-telemetry/trajets`), and choosing another adapter.
+
+Run `packaging/install.sh` again to update the installed copy (trips are kept);
+`packaging/uninstall.sh` removes it (`--purge` also deletes the trips).
+
 ## Rehearse at home
 
 ```bash
@@ -59,11 +75,11 @@ into the battery before starting.
 2. Start everything:
 
    ```bash
-   src/trip.sh <MAC>     # the first time; the MAC is remembered
-   src/trip.sh           # next times
+   src/trip.sh           # or click Télémétrie Subaru in the app menu
    ```
 
-   The terminal prints the stored and pending trouble codes and the PIDs the
+   The first time, pick the adapter in the list of paired devices (or pass its
+   MAC: `src/trip.sh <MAC>`). The terminal prints the stored and pending trouble codes and the PIDs the
    ECU does not support. The dashboard opens in the browser. Wait for
    **Logging** at the top of it, then drive.
 3. On arrival, press `Ctrl+C` **before** turning off the ignition: the logger

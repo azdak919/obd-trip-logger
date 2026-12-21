@@ -1,0 +1,29 @@
+[Desktop Entry]
+Type=Application
+Name=Subaru Telemetry
+Name[fr]=Télémétrie Subaru
+GenericName=OBD-II trip logger
+GenericName[fr]=Enregistreur OBD-II
+Comment=Log the car's OBD-II data during a trip (read-only) with a live dashboard
+Comment[fr]=Enregistre les données OBD-II de l'auto pendant un trajet (lecture seule), avec un tableau de bord en direct
+Exec=@BIN@/subaru-telemetry trip --hold
+Icon=subaru-telemetry
+Terminal=true
+Categories=Utility;
+Keywords=OBD;OBD2;ELM327;car;auto;voiture;Subaru;Impreza;telemetry;télémétrie;
+Actions=demo;trips;choose-adapter;
+
+[Desktop Action demo]
+Name=Rehearse without the car
+Name[fr]=Répétition sans l'auto
+Exec=@BIN@/subaru-telemetry demo --hold
+
+[Desktop Action trips]
+Name=Open trips and reports
+Name[fr]=Ouvrir les trajets et rapports
+Exec=@BIN@/subaru-telemetry trips
+
+[Desktop Action choose-adapter]
+Name=Choose another adapter
+Name[fr]=Choisir un autre adaptateur
+Exec=@BIN@/subaru-telemetry trip --choose-adapter --hold
