@@ -119,7 +119,8 @@
       fact("Rate", `${t.rate_hz.toFixed(2)}/s`),
       fact("Last sample", data.age_s === null ? "–" : `${data.age_s.toFixed(1)} s ago`),
     ];
-    if (t.fuel_used_pct !== null) items.push(fact("Fuel used", `${t.fuel_used_pct.toFixed(1)} % of tank`));
+    if (s.protocol) items.splice(1, 0, fact("Source", s.protocol));
+    if (t.fuel_used_pct !== null) items.push(fact("Tank level change", `${(-t.fuel_used_pct).toFixed(1)} %`));
     if (s.reconnects) items.push(fact("Reconnects", String(s.reconnects)));
     items.push(fact("File", t.csv));
     facts.replaceChildren(...items);
@@ -158,7 +159,9 @@
   function renderCodes(status) {
     const box = document.getElementById("codes");
     if (!status || status.dtcs_start === undefined) return;
-    const parts = [codeList("Stored at start", status.dtcs_start), codeList("Pending at start", status.pending_start)];
+    const parts = status.protocol?.startsWith("BlueDriver ")
+      ? [text("p", "BlueDriver streams live measurements only. Trouble codes were not read.", "muted")]
+      : [codeList("Stored at start", status.dtcs_start), codeList("Pending at start", status.pending_start)];
     if (status.dtcs_end !== null && status.dtcs_end !== undefined) {
       parts.push(codeList("Stored at end", status.dtcs_end), codeList("Pending at end", status.pending_end));
     }

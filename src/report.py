@@ -99,7 +99,7 @@ def build_html(csv_path: Path, config: dict, *, source_note: str = "") -> str:
         ("Duration", duration_text(facts["duration_s"])),
         ("Distance", "–" if facts["distance_km"] is None else f"{facts['distance_km']:.1f} km"),
         ("Average moving speed", "–" if facts["moving_avg_kmh"] is None else f"{facts['moving_avg_kmh']:.0f} km/h"),
-        ("Fuel used", "–" if facts["fuel_used_pct"] is None else f"{facts['fuel_used_pct']:.1f} % of tank"),
+        ("Tank level change", "–" if facts["fuel_used_pct"] is None else f"{-facts['fuel_used_pct']:.1f} %"),
         ("Samples", f"{facts['rows']:,} at {facts['rate_hz']:.2f}/s"),
     ]
     if state.get("reconnects"):

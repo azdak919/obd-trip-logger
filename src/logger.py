@@ -31,6 +31,7 @@ from rich.text import Text
 from rich.live import Live
 
 import diagnostics
+from bluedriver_live import BlueDriver
 from telemetry import CONFIG_PATH, LOG_DIR, limits, load_config, pid_meta
 
 DEFAULT_PORT = "/dev/rfcomm0"
@@ -235,7 +236,15 @@ class LiveView:
                      title_align="left", border_style="green" if self.state == "logging" else "red")
 
 
-def connect(port: str) -> obd.OBD | None:
+def connect(port: str) -> obd.OBD | BlueDriver | None:
+    if port.startswith("bluedriver:"):
+        try:
+            conn = BlueDriver(port.split(":", 1)[1])
+        except (OSError, ValueError) as error:
+            log.warning("Cannot connect to BlueDriver: %s", error)
+            return None
+        log.info("connected on %s: %s", port, conn.protocol_name())
+        return conn
     obd_log = logging.getLogger("obd")
     obd_log.setLevel(logging.DEBUG)  # the handshake is what fails on a bad adapter: keep it all
     try:
@@ -250,7 +259,7 @@ def connect(port: str) -> obd.OBD | None:
     return None
 
 
-def reconnect(port: str, state: TripState, view: LiveView) -> obd.OBD:
+def reconnect(port: str, state: TripState, view: LiveView) -> obd.OBD | BlueDriver:
     """Retry until the car answers again. Ctrl+C still stops the logger."""
     state.update(force=True, state="reconnecting", reconnects=state.data["reconnects"] + 1)
     view.state = "reconnecting"
@@ -286,28 +295,37 @@ def main() -> int:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     stem = f"trip_{datetime.now():%Y%m%d_%H%M%S}"
     path = LOG_DIR / f"{stem}.csv"
-    state = TripState(LOG_DIR / f"{stem}.json", port, hz)
+    display_port = "BlueDriver Classic" if port.startswith("bluedriver:") else port
+    state = TripState(LOG_DIR / f"{stem}.json", display_port, hz)
     state.data["session_log"] = str(session_log) if session_log else None
     log.info("port %s, target %g Hz, csv %s", port, hz, path)
 
-    console.print(Panel.fit(f"[bold]OBD trip logger[/] · read-only (modes 01, 03, 07)\n[dim]Vehicle[/] {config.get('vehicle', '?')}\n"
-                            f"[dim]Port[/] {port}   [dim]Target[/] {hz:g} Hz\n"
+    modes = "mode 01" if port.startswith("bluedriver:") else "modes 01, 03, 07"
+    console.print(Panel.fit(f"[bold]OBD trip logger[/] · read-only ({modes})\n[dim]Vehicle[/] {config.get('vehicle', '?')}\n"
+                            f"[dim]Port[/] {display_port}   [dim]Target[/] {hz:g} Hz\n"
                             f"[dim]Diagnostic log[/] {session_log or 'none'}", border_style="blue"))
     state.update(force=True)
-    with console.status(f"Connecting to {port} (fast=False)..."):
+    with console.status(f"Connecting to {display_port}..."):
         conn = connect(port)
     if conn is None:
-        console.print("[bold red]Not connected to the car.[/] Check the ignition, the adapter and the Bluetooth binding.")
+        if port.startswith("bluedriver:"):
+            console.print("[bold red]No BlueDriver live data.[/] Check ignition, Bluetooth pairing and whether another device is using the adapter.")
+        else:
+            console.print("[bold red]Not connected to the car.[/] Check the ignition, the adapter and the Bluetooth binding.")
         state.update(force=True, state="error")
         return 1
     console.print(f"[green]✓[/] Connected: {conn.protocol_name()}")
 
     rows = 0
     try:
-        dtcs = read_codes(conn, obd.commands.GET_DTC)
-        pending = read_codes(conn, obd.commands.GET_CURRENT_DTC)
-        print_codes("Stored DTCs", dtcs)
-        print_codes("Pending DTCs", pending)
+        dtcs = pending = None
+        if isinstance(conn, BlueDriver):
+            console.print("BlueDriver live data only (mode 01). Trouble codes not read.")
+        else:
+            dtcs = read_codes(conn, obd.commands.GET_DTC)
+            pending = read_codes(conn, obd.commands.GET_CURRENT_DTC)
+            print_codes("Stored DTCs", dtcs)
+            print_codes("Pending DTCs", pending)
 
         supported = [cmd for cmd in commands if conn.supports(cmd)]
         skipped = [cmd.name for cmd in commands if cmd not in supported]
@@ -399,7 +417,7 @@ def main() -> int:
         console.print(f"\n[bold]Stopped.[/] {rows} rows in {elapsed:.0f} s written to {path}")
         state.update(force=True, state="stopping", rows=rows)
 
-        if conn.is_connected():
+        if conn.is_connected() and not isinstance(conn, BlueDriver):
             console.print("Reading trouble codes again (Ctrl+C to skip)...")
             try:
                 dtcs_end = read_codes(conn, obd.commands.GET_DTC)

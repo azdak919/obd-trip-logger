@@ -56,22 +56,27 @@ def test_invalid_data_leaves_no_report(tmp_path, data):
     assert list(tmp_path.iterdir()) == [source]
 
 
-def test_bluedriver_detected_before_binding_or_opening_dashboard(tmp_path):
+def test_bluedriver_uses_direct_socket_without_rfcomm_binding(tmp_path):
     root = Path(__file__).resolve().parents[1]
-    # CI may use system Python. The launcher checks for a venv even before binding.
     src = tmp_path / "src"
     src.mkdir()
     (src / "trip.sh").write_bytes((root / "src/trip.sh").read_bytes())
     python = tmp_path / ".venv/bin/python"
     python.parent.mkdir(parents=True)
-    python.symlink_to("/bin/false")
+    python.write_text("#!/bin/sh\nexit 0\n")
+    python.chmod(0o755)
+    inhibit = tmp_path / "systemd-inhibit"
+    inhibit.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 1\n')
+    inhibit.chmod(0o755)
     bt = tmp_path / "bluetoothctl"
     bt.write_text("#!/bin/sh\necho '    Name: BlueDriver 2.39-ABCD'\n")
     bt.chmod(0o755)
-    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", NO_BIND="", OBD_SESSION_LOG="",
+    env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", NO_BIND="", NO_BROWSER="1", OBD_SESSION_LOG="",
+               OBD_MAC_FILE=str(tmp_path / "adapter.mac"),
                OBD_LOG_DIR=str(tmp_path), OBD_DIAG_DIR=str(tmp_path), USER="tester")
     result = subprocess.run(["bash", src / "trip.sh", "00:00:00:00:00:00"], env=env,
                             capture_output=True, text=True, timeout=5)
     assert result.returncode == 1
-    assert "obd-trip-logger import" in result.stderr and "--choose-adapter" in result.stderr
+    assert "--port\nbluedriver:00:00:00:00:00:00" in result.stdout
+    assert "No data was logged" in result.stdout
     assert "exit status 1" in next(tmp_path.glob("*_trip.log")).read_text()

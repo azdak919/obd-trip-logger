@@ -75,15 +75,11 @@ if [[ -z ${NO_BIND:-} ]]; then
     info="$(bluetoothctl info "$MAC" 2>&1 || true)"
     log "adapter $MAC: $(grep -E 'Name|Paired|Trusted|Connected' <<< "$info" | tr -s ' \t\n' ' ')"
     if grep -Eiq '^[[:space:]]*Name:[[:space:]]*BlueDriver([[:space:]]|$)' <<< "$info"; then
-        cat <<'EOF' | tee -a "$OBD_SESSION_LOG" >&2
-BlueDriver uses a different protocol. Live logging requires a Bluetooth Classic (SPP) ELM327.
-Pair a compatible adapter, then run obd-trip-logger --choose-adapter.
-To use BlueDriver, record Live Data in its phone app, export CSV, then run obd-trip-logger import.
-EOF
-        exit 1
+        echo "BlueDriver Classic: direct Bluetooth, live data only (mode 01)." | tee -a "$OBD_SESSION_LOG"
+        LOGGER_ARGS=(--port "bluedriver:$MAC")
+    else
+        "$ROOT/src/connect_bt.sh" "$MAC" 2>&1 | tee -a "$OBD_SESSION_LOG"
     fi
-    "$ROOT/src/connect_bt.sh" "$MAC" 2>&1 | tee -a "$OBD_SESSION_LOG"
-    # Remember the adapter only once it binds.
     mkdir -p "$(dirname "$MAC_FILE")"
     echo "$MAC" > "$MAC_FILE"
 fi
