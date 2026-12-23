@@ -19,10 +19,12 @@ class BlueDriver:
     def __init__(self, address: str):
         if not re.fullmatch(r"(?:[\da-fA-F]{2}:){5}[\da-fA-F]{2}", address):
             raise ValueError("Invalid Bluetooth address")
+        if not hasattr(socket, "AF_BLUETOOTH") or not hasattr(socket, "BTPROTO_RFCOMM"):
+            raise OSError("Python was built without Bluetooth Classic socket support")
         self.sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
         self.pages = {}
         try:
-            self.sock.settimeout(6)
+            self.sock.settimeout(10)
             self.sock.connect((address, 1))
             identity = self._request(b"LMI")
             if not re.fullmatch(rb"OSAPI v[0-9.]+(?:\s+OK)?", identity):
@@ -42,13 +44,16 @@ class BlueDriver:
             raise ValueError("Only single mode 01 reads and adapter identification are allowed")
         self.sock.sendall((command + b"\r").translate(WIRE))
         reply = bytearray()
-        deadline = time.monotonic() + 3
+        deadline = time.monotonic() + (7 if command == b"LMI" else 3)
         while len(reply) < 512:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError("No BlueDriver prompt")
             self.sock.settimeout(remaining)
-            chunk = self.sock.recv(512)
+            try:
+                chunk = self.sock.recv(512)
+            except TimeoutError as error:
+                raise TimeoutError(f"BlueDriver did not answer {command.decode()}") from error
             if not chunk:
                 raise ConnectionError("BlueDriver disconnected")
             reply.extend(chunk)

@@ -40,7 +40,14 @@ class SerialService:
 
 
 def radio(monkeypatch, *sessions):
-    monkeypatch.setattr(bluedriver_live.socket, "socket", Mock(side_effect=sessions))
+    # Some Python builds on CI have no Bluetooth socket constants.
+    monkeypatch.setattr(bluedriver_live, "socket", Mock(socket=Mock(side_effect=sessions)))
+
+
+def test_missing_bluetooth_in_python_is_reported(monkeypatch):
+    monkeypatch.setattr(bluedriver_live, "socket", object())
+    with pytest.raises(OSError, match="Bluetooth Classic"):
+        bluedriver_live.BlueDriver(PORT.split(":", 1)[1])
 
 
 def session(*measurements):
@@ -62,6 +69,16 @@ def test_fragmented_reads_use_python_obd_decoders(monkeypatch):
     assert service.sent[4] == b"\x16\x17\x16e\r"
     conn.close()
     assert service.closed
+
+
+def test_intake_and_outside_temperatures_are_distinct(monkeypatch):
+    service = session(b"5A \r>", b"2D \r>")
+    radio(monkeypatch, service)
+    conn = logger.connect(PORT)
+    # python-OBD spells the ambient PID AMBIANT_AIR_TEMP.
+    assert logger.to_number(conn.query(obd.commands.INTAKE_TEMP).value) == 50
+    assert logger.to_number(conn.query(obd.commands.AMBIANT_AIR_TEMP).value) == 5
+    assert [b.translate(bluedriver_live.WIRE) for b in service.sent[-2:]] == [b"010F\r", b"0146\r"]
 
 
 def test_no_writes_or_code_queries(monkeypatch):

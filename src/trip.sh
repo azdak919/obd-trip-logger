@@ -85,6 +85,7 @@ if [[ -z ${NO_BIND:-} ]]; then
 fi
 
 DASH_ARGS=()
+export OBD_TRIP_STEM="trip_$(date +%Y%m%d_%H%M%S_%N)"
 if [[ -n ${LAN:-} ]]; then
     DASH_ARGS+=(--lan)
 fi
@@ -98,12 +99,11 @@ if [[ -z ${NO_BROWSER:-} ]] && command -v xdg-open >/dev/null 2>&1 && [[ -n ${DI
 fi
 
 echo "Sleep and lid-close are blocked while the logger runs. Ctrl+C stops it."
-previous_csv="$(ls -1t "$LOG_DIR"/trip_*.csv 2>/dev/null | head -n 1 || true)"
 systemd-inhibit --what=sleep:idle:handle-lid-switch --who="obd-trip-logger" \
     --why="OBD-II trip logging" "$PY" "$ROOT/src/logger.py" "${LOGGER_ARGS[@]}" && LOGGER_RC=0 || LOGGER_RC=$?
 log "logger exit status $LOGGER_RC"
-CSV="$(ls -1t "$LOG_DIR"/trip_*.csv 2>/dev/null | head -n 1 || true)"
-if [[ -z $CSV || $CSV == "$previous_csv" || $(wc -l < "$CSV") -lt 2 ]]; then
+CSV="$LOG_DIR/$OBD_TRIP_STEM.csv"
+if [[ ! -f $CSV || $(wc -l < "$CSV") -lt 2 ]]; then
     echo "No data was logged; nothing to summarize. Diagnostic log: $OBD_SESSION_LOG"
     exit 1
 fi

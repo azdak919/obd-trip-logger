@@ -46,7 +46,14 @@ This community implementation uses the [documented BlueDriver message format](ht
 over Bluetooth Classic. It verifies the adapter identity and the car's supported
 PID list, then reads one mode 01 PID at a time. The supplied profiles use PIDs
 below 0x60. With 14 readings, one full sample took about 1.3 seconds on OSAPI
-2.39. Trouble codes are marked as unread. Other firmware versions are untested.
+2.39. The expanded Impreza profile reads up to 38 supported numeric signals
+on the test car, taking about 3.5 seconds per full scan. Values in one row
+are acquired sequentially. Trouble codes are marked as unread. Other firmware
+versions are untested.
+
+The charts distinguish engine intake air (PID 0F) from outside air (PID 46,
+named `AMBIANT_AIR_TEMP` in python-OBD). Outside air appears only if the
+vehicle supports it. Intake air can warm up while idling.
 
 For **offline reports with BlueDriver**, record Live Data in the BlueDriver
 phone app. Include Engine RPM, Vehicle Speed, Engine Coolant Temperature,
@@ -147,6 +154,22 @@ continues the same file. The laptop can stay closed: `trip.sh` blocks sleep and
 the lid switch with `systemd-inhibit` while the logger runs.
 
 A passenger runs the laptop. The driver keeps their eyes on the road.
+
+### Recording a road test
+
+Open the local dashboard at <http://127.0.0.1:8327/>. The live view is in
+French. **Aperçu** groups the current readings by system. Click a sensor to
+inspect its chart. Clear the search box to restore the other charts. **Tableau**
+shows the latest reading, minimum, mean and maximum over the selected window.
+
+1. Wait for **En direct**, then click **Démarrer l’essai**. The timer keeps
+   running if you reload the page.
+2. Click **Arrêter l’essai** after at least one new complete row. The local
+   dashboard offers the latest report, CSV and summary. Each test stays in
+   the `road-tests/` subdirectory of your trips folder.
+3. Stop the test before stopping the logger with Ctrl+C. The main CSV is
+   continuous and keeps all samples even if a test is interrupted. The buttons
+   only mark segments of that log. Remote viewers cannot operate them.
 
 ### Watching from a phone
 

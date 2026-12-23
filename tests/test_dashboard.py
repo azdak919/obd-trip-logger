@@ -1,5 +1,6 @@
 import json
 import threading
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 
@@ -85,3 +86,46 @@ def test_no_other_files_are_served(server):
 def test_empty_log_folder(tmp_path, config):
     data = dashboard.TripReader(tmp_path).snapshot(config, 600)
     assert data["trip"] is None and data["chart"] is None
+
+
+def test_road_test_isolates_rows_and_keeps_logging(server, bad_trip):
+    from datetime import datetime, timezone
+
+    def append(rpm):
+        with bad_trip.open("a", encoding="utf-8") as stream:
+            stream.write(f"{datetime.now(timezone.utc).isoformat(timespec='milliseconds')},{rpm},40,2,90,14,50\n")
+
+    def submit(action, origin=server):
+        req = urllib.request.Request(server + "/api/test/" + action, method="POST",
+                                     headers={"Origin": origin, "X-OBD-Action": "road-test"})
+        with urllib.request.urlopen(req, timeout=10) as result:
+            return json.load(result)
+
+    with pytest.raises(urllib.error.HTTPError) as error:
+        submit("start", "https://example.org")
+    assert error.value.code == 403
+    with pytest.raises(urllib.error.HTTPError) as error:
+        submit("start")
+    assert error.value.code == 409
+    bad_trip.with_suffix(".json").write_text('{"state":"logging"}')
+    append(1800)
+    assert submit("start")["active"]
+    with pytest.raises(urllib.error.HTTPError) as error:
+        submit("start")
+    assert error.value.code == 409
+    with pytest.raises(urllib.error.HTTPError) as error:
+        submit("stop")
+    assert error.value.code == 409
+    assert json.loads(get(server + "/api/live")[2])["roadTest"]["active"]
+    append(2200)
+    append(2300)
+    assert not submit("stop")["active"]
+    append(1200)
+    rows = get(server + "/test/csv")[2].decode().splitlines()
+    assert rows[0].startswith("timestamp,RPM")
+    assert [r.split(",")[1] for r in rows[1:]] == ["2200", "2300"]
+    assert b"trip-data" in get(server + "/test/report")[2]
+    assert b"RPM" in get(server + "/test/summary")[2]
+    assert json.loads(get(server + "/api/live")[2])["trip"]["rows"] == 404
+    with pytest.raises(urllib.error.HTTPError):
+        get(server + "/test/../config")

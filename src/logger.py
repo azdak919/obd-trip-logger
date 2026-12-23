@@ -183,7 +183,7 @@ class LiveView:
         self.rows += 1
         self.latest = values
         rpm = values.get("RPM")
-        running = rpm is None or rpm > self.limits["running_rpm"]
+        running = rpm is not None and rpm > self.limits["running_rpm"]
         ltft = values.get("LONG_FUEL_TRIM_1")
         if running and ltft is not None:
             self.ltft_sum += ltft
@@ -293,7 +293,7 @@ def main() -> int:
     commands = resolve_commands([pid["name"] for pid in config["pids"]])
 
     LOG_DIR.mkdir(parents=True, exist_ok=True)
-    stem = f"trip_{datetime.now():%Y%m%d_%H%M%S}"
+    stem = os.environ.get("OBD_TRIP_STEM") or f"trip_{datetime.now():%Y%m%d_%H%M%S}"
     path = LOG_DIR / f"{stem}.csv"
     display_port = "BlueDriver Classic" if port.startswith("bluedriver:") else port
     state = TripState(LOG_DIR / f"{stem}.json", display_port, hz)
@@ -307,6 +307,15 @@ def main() -> int:
     state.update(force=True)
     with console.status(f"Connecting to {display_port}..."):
         conn = connect(port)
+        if conn is None and port.startswith("bluedriver:"):
+            console.print("Waiting for BlueDriver. Check its power and close other scanner apps. Ctrl+C cancels.")
+            try:
+                while conn is None:
+                    time.sleep(RECONNECT_PAUSE_S)
+                    conn = connect(port)
+            except KeyboardInterrupt:
+                state.update(force=True, state="stopped")
+                return 1
     if conn is None:
         if port.startswith("bluedriver:"):
             console.print("[bold red]No BlueDriver live data.[/] Check ignition, Bluetooth pairing and whether another device is using the adapter.")

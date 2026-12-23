@@ -27,6 +27,7 @@ FIELDS = {
     "calculated load value (%)": "ENGINE_LOAD",
     "engine coolant temperature (°c)": "COOLANT_TEMP",
     "intake air temperature (°c)": "INTAKE_TEMP",
+    "ambient air temperature (°c)": "AMBIANT_AIR_TEMP",
     "mass air flow rate (g/s)": "MAF",
     "mass air flow sensor air flow rate (g/s)": "MAF",
     "maf air flow rate (g/s)": "MAF",

@@ -19,7 +19,8 @@ CONFIG_PATH = Path(os.environ.get("OBD_CONFIG") or PROFILE_DIR / f"{PROFILE}.jso
 LOG_DIR = Path(os.environ.get("OBD_LOG_DIR") or ROOT / "logs")
 LOG_GLOB = "trip_*.csv"
 
-DIGITS_BY_UNIT = {"rpm": 0, "km/h": 0, "°C": 0, "%": 1, "g/s": 1, "°": 1, "V": 2}
+DIGITS_BY_UNIT = {"rpm": 0, "km/h": 0, "°C": 0, "%": 1, "g/s": 2, "°": 1, "V": 2,
+                  "s": 0, "min": 0, "km": 0, "mA": 3, "λ": 3, "": 0}
 MAX_GAP_S = 10.0  # longer gaps (Bluetooth drop, reconnect) are not integrated
 
 
