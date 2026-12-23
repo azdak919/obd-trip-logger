@@ -13,6 +13,7 @@ import bisect
 import csv
 import json
 import logging
+import os
 import socket
 import sys
 import threading
@@ -23,6 +24,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import diagnostics
+from road_test import RoadTest
 from telemetry import (ROOT, LOG_DIR, chart_payload, downsample, evaluate_checks, load_config,
                        newest_log, parse_time, to_float, trip_facts)
 
@@ -31,6 +33,7 @@ STATIC = {
     "/": ("dashboard.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/charts.js": ("charts.js", "text/javascript; charset=utf-8"),
+    "/live.js": ("live.js", "text/javascript; charset=utf-8"),
     "/uplot.js": ("vendor/uplot/uPlot.iife.min.js", "text/javascript; charset=utf-8"),
     "/uplot.css": ("vendor/uplot/uPlot.min.css", "text/css; charset=utf-8"),
 }
@@ -45,6 +48,8 @@ class TripReader:
 
     def __init__(self, log_dir: Path):
         self.log_dir = log_dir
+        stem = os.environ.get("OBD_TRIP_STEM")
+        self.session = log_dir / f"{stem}.csv" if stem else None
         self.lock = threading.Lock()
         self._reset(None)
 
@@ -57,7 +62,7 @@ class TripReader:
         self.columns: dict[str, list[float | None]] = {}
 
     def refresh(self) -> None:
-        path = newest_log(self.log_dir)
+        path = self.session or newest_log(self.log_dir)
         if path != self.path:
             self._reset(path)
         if path is None:
@@ -67,7 +72,7 @@ class TripReader:
                 fh.seek(self.offset)
                 chunk = fh.read()
         except FileNotFoundError:
-            self._reset(None)
+            self._reset(self.session)
             return
         self.offset += len(chunk)
         data = self.partial + chunk
@@ -121,7 +126,34 @@ class TripReader:
 
 
 def make_handler(reader: TripReader, config: dict):
+    road = RoadTest(reader, config)
+
     class Handler(BaseHTTPRequestHandler):
+        def local(self):
+            port = self.server.server_port
+            return (self.client_address[0] == "127.0.0.1"
+                    and self.headers.get("Host") in {f"127.0.0.1:{port}", f"localhost:{port}"})
+
+        def do_POST(self):
+            if (not self.local() or self.headers.get("Origin") != "http://" + self.headers["Host"]
+                    or self.headers.get("X-OBD-Action") != "road-test"):
+                self.send_error(HTTPStatus.FORBIDDEN)
+                return
+            action = {"/api/test/start": road.begin, "/api/test/stop": road.finish}.get(self.path)
+            if not action:
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            try:
+                action()
+            except ValueError as error:
+                self.send(HTTPStatus.CONFLICT, "text/plain; charset=utf-8", str(error).encode())
+                return
+            except Exception:
+                log.exception("road test failed")
+                self.send(500, "text/plain", b"Road test failed. Check the diagnostic log.")
+                return
+            self.send(200, "application/json", json.dumps(road.status()).encode())
+
         def do_GET(self) -> None:  # noqa: N802 (http.server naming)
             try:
                 self.route()
@@ -138,16 +170,28 @@ def make_handler(reader: TripReader, config: dict):
                     window_s = float(parse_qs(url.query).get("window", ["600"])[0])
                 except ValueError:
                     window_s = 600.0
-                body = json.dumps(reader.snapshot(config, window_s), ensure_ascii=False).encode("utf-8")
+                data = reader.snapshot(config, window_s)
+                if self.local():
+                    data["roadTest"] = road.status()
+                body = json.dumps(data, ensure_ascii=False).encode("utf-8")
                 self.send(HTTPStatus.OK, "application/json; charset=utf-8", body)
+            elif url.path.startswith("/test/") and self.local():
+                path = road.download(url.path.removeprefix("/test/"))
+                if path is None:
+                    self.send_error(404)
+                    return
+                mime = {".csv": "text/csv", ".html": "text/html", ".md": "text/markdown"}[path.suffix]
+                self.send(200, mime + "; charset=utf-8", path.read_bytes(), path.name if path.suffix != ".html" else None)
             elif url.path in STATIC:
                 name, content_type = STATIC[url.path]
                 self.send(HTTPStatus.OK, content_type, (WEB_DIR / name).read_bytes())
             else:
                 self.send(HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8", b"not found\n")
 
-        def send(self, status: HTTPStatus, content_type: str, body: bytes) -> None:
+        def send(self, status: int, content_type: str, body: bytes, filename: str | None = None) -> None:
             self.send_response(status)
+            if filename:
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")

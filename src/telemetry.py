@@ -19,7 +19,8 @@ CONFIG_PATH = Path(os.environ.get("OBD_CONFIG") or PROFILE_DIR / f"{PROFILE}.jso
 LOG_DIR = Path(os.environ.get("OBD_LOG_DIR") or ROOT / "logs")
 LOG_GLOB = "trip_*.csv"
 
-DIGITS_BY_UNIT = {"rpm": 0, "km/h": 0, "°C": 0, "%": 1, "g/s": 1, "°": 1, "V": 2}
+DIGITS_BY_UNIT = {"rpm": 0, "km/h": 0, "°C": 0, "%": 1, "g/s": 2, "°": 1, "V": 2,
+                  "s": 0, "min": 0, "km": 0, "mA": 3, "λ": 3, "": 0}
 MAX_GAP_S = 10.0  # longer gaps (Bluetooth drop, reconnect) are not integrated
 
 
@@ -112,10 +113,10 @@ def newest_log(log_dir: Path = LOG_DIR) -> Path | None:
 
 
 def running_mask(config: dict, columns: dict[str, list[float | None]], length: int) -> list[bool]:
-    """True where the engine runs (RPM above the configured floor). All True without RPM data."""
+    """Only a measured RPM above the configured floor confirms a running engine."""
     rpm = columns.get("RPM")
-    if not rpm or all(v is None for v in rpm):
-        return [True] * length
+    if not rpm:
+        return [False] * length
     floor = limits(config)["running_rpm"]
     return [v is not None and v > floor for v in rpm]
 

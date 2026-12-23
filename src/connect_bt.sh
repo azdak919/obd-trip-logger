@@ -27,9 +27,9 @@ sudo rfcomm release 0 2>/dev/null || true
 echo "Binding $MAC (channel 1) to $DEVICE..."
 sudo rfcomm bind 0 "$MAC" 1
 
-# udev can take a moment to create the device node.
+# The node can appear as root:root 0600 before udev grants serial access.
 for _ in 1 2 3 4 5 6; do
-    [[ -c $DEVICE ]] && break
+    [[ -c $DEVICE && -r $DEVICE && -w $DEVICE ]] && break
     sleep 0.5
 done
 
@@ -40,7 +40,13 @@ fi
 
 ls -l "$DEVICE"
 if [[ ! -r $DEVICE || ! -w $DEVICE ]]; then
-    echo "warning: $USER cannot read/write $DEVICE; run: sudo usermod -aG dialout $USER, then log out and back in" >&2
+    echo "error: $USER cannot read/write $DEVICE" >&2
+    if id -nG | grep -qw dialout; then
+        echo "dialout is already active. Check the device owner and udev rules." >&2
+    else
+        echo "Run sudo usermod -aG dialout $USER, then log out and back in." >&2
+    fi
+    exit 1
 fi
 
 echo "OK: $DEVICE is bound to $MAC. The radio link opens when the logger connects."

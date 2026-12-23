@@ -1,7 +1,7 @@
 # obd-trip-logger
 
 Record a car's OBD-II data during a trip from a Linux laptop and a Bluetooth
-ELM327 adapter. While you drive, a live dashboard shows the data. Afterwards
+ELM327 or BlueDriver Classic adapter. A live dashboard shows the data. Afterwards
 you get an offline HTML report with zoomable charts and three health checks.
 
 **Strictly read-only.** The logger sends only mode 01 (live data), mode 03
@@ -10,13 +10,14 @@ refuses anything else, so it can never clear codes or write to the ECU. While
 connecting, python-obd also asks which PIDs the car supports, including the
 support lists of modes 06 and 09; those are read-only too.
 
-> Status: works end to end against an emulated ELM327 (see *Rehearse*).
-> Real-car reports are welcome.
+> Tested with an emulated ELM327 and live data from a BlueDriver OSAPI 2.39
+> on a Subaru Impreza. BlueDriver support is limited to live measurements.
 
 | Piece | What it does |
 |-------|--------------|
 | `src/trip.sh` | One command for a trip: binds the adapter, opens the live dashboard, logs with sleep and lid-close blocked, then writes the summary and the report |
-| `src/logger.py` | Reads trouble codes, then logs every supported PID at ~2 Hz to `logs/trip_YYYYMMDD_HHMMSS.csv`; reconnects by itself after a Bluetooth drop; terminal panel with live values and checks |
+| `src/logger.py` | Logs supported measurements to `logs/trip_YYYYMMDD_HHMMSS.csv`, reconnects after a Bluetooth drop and reads trouble codes with ELM327 |
+| `src/bluedriver_live.py` | Direct Bluetooth Classic connection for BlueDriver mode 01 data |
 | `src/dashboard.py` | Live page at <http://127.0.0.1:8327>: checks, trouble codes, one chart per PID |
 | `src/report.py` | Self-contained HTML report that works offline and can be sent to a mechanic |
 | `src/analyze.py` | Markdown summary: min/mean/max/std per PID and the health checks |
@@ -30,13 +31,58 @@ support lists of modes 06 and 09; those are read-only too.
 
 - Linux with BlueZ and systemd. Tested on Fedora; the package names below are Fedora's.
 - Python 3.11 or later.
-- A **Bluetooth Classic (SPP)** ELM327 adapter. BLE-only adapters do not work with `rfcomm`.
+- A **Bluetooth Classic (SPP)** ELM327 or BlueDriver adapter. BLE-only adapters are not supported.
 - A car with an OBD-II port (most cars from 1996 in the US, 1998 in Canada, 2001 in the EU).
+
+### BlueDriver
+
+For **live logging on the laptop**, pair BlueDriver in Linux Bluetooth settings,
+close any other app connected to the adapter and launch OBD Trip Logger.
+Select BlueDriver on the first run or use `obd-trip-logger --choose-adapter`.
+The launcher recognizes the Bluetooth name and opens RFCOMM channel 1 directly.
+No phone, sudo, dialout group or /dev/rfcomm0 binding is needed.
+
+This community implementation uses the [documented BlueDriver message format](https://github.com/sjalkote/bluedriver-reverse-engineering#wire-encoding)
+over Bluetooth Classic. It verifies the adapter identity and the car's supported
+PID list, then reads one mode 01 PID at a time. The supplied profiles use PIDs
+below 0x60. With 14 readings, one full sample took about 1.3 seconds on OSAPI
+2.39. The expanded Impreza profile reads up to 38 supported numeric signals
+on the test car, taking about 3.5 seconds per full scan. Values in one row
+are acquired sequentially. Trouble codes are marked as unread. Other firmware
+versions are untested.
+
+The charts distinguish engine intake air (PID 0F) from outside air (PID 46,
+named `AMBIANT_AIR_TEMP` in python-OBD). Outside air appears only if the
+vehicle supports it. Intake air can warm up while idling.
+
+For **offline reports with BlueDriver**, record Live Data in the BlueDriver
+phone app. Include Engine RPM, Vehicle Speed, Engine Coolant Temperature,
+Long Term Fuel Trim Bank 1 and Control Module Voltage if available. Share
+the session as CSV, transfer it to the laptop, then right-click the installed
+app and choose **Import BlueDriver CSV**, or run:
+
+```bash
+obd-trip-logger import "/path/to/Live Data.csv"
+# From the repository:
+.venv/bin/python src/bluedriver.py "/path/to/Live Data.csv"
+```
+
+Each import creates a separate BlueDriver folder under the trips directory
+with a converted CSV, a Markdown summary and an offline HTML report.
+The source file stays intact. The importer recognizes English sensor headings
+in UTF-8 or UTF-16 exports with a title, date and Time (s) column. It converts
+mph and °F to km/h and °C, lists skipped columns and leaves missing readings
+blank. If the export omits the start time, the report counts from 00:00.
+Use `--start 2026-01-16T15:00:09` after the filename to supply the local
+start time or override an unrecognized date. A CSV export does not provide
+live readings or trouble codes.
 
 ## Setup
 
 ```bash
-sudo dnf install bluez bluez-deprecated python3   # bluez-deprecated provides rfcomm
+sudo dnf install bluez python3
+# The next two commands are only for ELM327:
+sudo dnf install bluez-deprecated                 # provides rfcomm
 sudo usermod -aG dialout "$USER"                  # access to /dev/rfcomm0; log out and back in
 
 git clone https://github.com/azdak919/obd-trip-logger.git
@@ -94,11 +140,11 @@ and the HTML report appear, as they will after a real trip.
    ```
 
    The first time, pick the adapter in the list of paired devices (or pass its
-   address: `src/trip.sh <MAC>`). The terminal shows the stored and pending
-   trouble codes and the PIDs the car does not support, then a live panel. The
+   address: `src/trip.sh <MAC>`). The terminal shows any unsupported PIDs,
+   stored and pending trouble codes (ELM327 only), then a live panel. The
    dashboard opens in the browser; wait for **Logging**, then drive.
 3. On arrival, press `Ctrl+C` **before** turning off the ignition: the logger
-   reads the trouble codes once more, then the summary is printed and the HTML
+   reads trouble codes once more on ELM327, then the summary is printed and the HTML
    report opens.
 4. Unplug the adapter: many ELM327 clones never sleep and slowly drain the battery.
 
@@ -108,6 +154,22 @@ continues the same file. The laptop can stay closed: `trip.sh` blocks sleep and
 the lid switch with `systemd-inhibit` while the logger runs.
 
 A passenger runs the laptop. The driver keeps their eyes on the road.
+
+### Recording a road test
+
+Open the local dashboard at <http://127.0.0.1:8327/>. The live view is in
+French. **Aperçu** groups the current readings by system. Click a sensor to
+inspect its chart. Clear the search box to restore the other charts. **Tableau**
+shows the latest reading, minimum, mean and maximum over the selected window.
+
+1. Wait for **En direct**, then click **Démarrer l’essai**. The timer keeps
+   running if you reload the page.
+2. Click **Arrêter l’essai** after at least one new complete row. The local
+   dashboard offers the latest report, CSV and summary. Each test stays in
+   the `road-tests/` subdirectory of your trips folder.
+3. Stop the test before stopping the logger with Ctrl+C. The main CSV is
+   continuous and keeps all samples even if a test is interrupted. The buttons
+   only mark segments of that log. Remote viewers cannot operate them.
 
 ### Watching from a phone
 

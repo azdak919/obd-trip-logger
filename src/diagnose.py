@@ -13,6 +13,7 @@ import grp
 import os
 import platform
 import pwd
+import re
 import shutil
 import subprocess
 import sys
@@ -63,8 +64,12 @@ def checks() -> list[tuple[str, bool | None, str]]:
     if mac:
         rows.append(("Adapter paired", "Paired: yes" in info, "pair it in Settings > Bluetooth"))
         rows.append(("Adapter trusted", "Trusted: yes" in info, "bluetoothctl trust " + mac))
-    rows.append(("/dev/rfcomm0", DEVICE.exists() or None,
-                 run("ls", "-l", str(DEVICE)) if DEVICE.exists() else "not bound (normal outside a trip)"))
+    if re.search(r"^\s*Name:\s*BlueDriver(?:\s|$)", info, re.I | re.M):
+        rows = [row for row in rows if row[0] not in {"rfcomm installed", "User in dialout group"}]
+        rows.append(("BlueDriver Classic", None, "Direct Bluetooth, live data only (mode 01)"))
+    else:
+        rows.append(("/dev/rfcomm0", DEVICE.exists() or None,
+                     run("ls", "-l", str(DEVICE)) if DEVICE.exists() else "not bound (normal outside a trip)"))
     rows.append(("Paired devices", None, run("bluetoothctl", "devices", "Paired").replace("\n", "; ") or "none"))
     return rows
 
