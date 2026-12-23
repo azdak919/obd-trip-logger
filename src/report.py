@@ -74,7 +74,7 @@ def minute_table(times: list[float], columns: dict, meta: dict) -> str:
             f"<tbody>{''.join(rows)}</tbody></table></div>")
 
 
-def build_html(csv_path: Path, config: dict) -> str:
+def build_html(csv_path: Path, config: dict, *, source_note: str = "") -> str:
     raw = load_frame(csv_path)
     data = numeric_columns(raw)
     columns = to_columns(data)
@@ -122,6 +122,8 @@ def build_html(csv_path: Path, config: dict) -> str:
                   codes_html("Pending at end", state.get("pending_end"))]
     if not state:
         codes = ['<p class="muted">No logger state file next to this CSV, so no trouble codes.</p>']
+        if source_note:
+            codes = ['<p class="muted">Trouble codes were not included in this data export.</p>']
     elif state.get("unsupported"):
         codes.append(f'<p class="muted">Not supported by the ECU: {escape(", ".join(state["unsupported"]))}</p>')
 
@@ -157,6 +159,7 @@ def build_html(csv_path: Path, config: dict) -> str:
 <main>
   <div class="topbar"><h1>{escape(title)}</h1></div>
   <p class="muted">{escape(config.get("vehicle", ""))} · {escape(csv_path.name)}</p>
+  {f'<p>{escape(source_note)}</p>' if source_note else ''}
   <div class="facts">{facts_html}</div>
 
   <h2>Checks</h2>

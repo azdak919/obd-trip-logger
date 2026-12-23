@@ -72,7 +72,16 @@ if [[ -z ${NO_BIND:-} ]]; then
         echo "usage: $0 <adapter Bluetooth MAC address>   (remembered for next time)" >&2
         exit 2
     fi
-    log "adapter $MAC: $(bluetoothctl info "$MAC" 2>&1 | grep -E 'Name|Paired|Trusted|Connected' | tr -s ' \t\n' ' ')"
+    info="$(bluetoothctl info "$MAC" 2>&1 || true)"
+    log "adapter $MAC: $(grep -E 'Name|Paired|Trusted|Connected' <<< "$info" | tr -s ' \t\n' ' ')"
+    if grep -Eiq '^[[:space:]]*Name:[[:space:]]*BlueDriver([[:space:]]|$)' <<< "$info"; then
+        cat <<'EOF' | tee -a "$OBD_SESSION_LOG" >&2
+BlueDriver uses a different protocol. Live logging requires a Bluetooth Classic (SPP) ELM327.
+Pair a compatible adapter, then run obd-trip-logger --choose-adapter.
+To use BlueDriver, record Live Data in its phone app, export CSV, then run obd-trip-logger import.
+EOF
+        exit 1
+    fi
     "$ROOT/src/connect_bt.sh" "$MAC" 2>&1 | tee -a "$OBD_SESSION_LOG"
     # Remember the adapter only once it binds.
     mkdir -p "$(dirname "$MAC_FILE")"
@@ -85,7 +94,7 @@ if [[ -n ${LAN:-} ]]; then
 fi
 "$PY" "$ROOT/src/dashboard.py" "${DASH_ARGS[@]}" &
 DASH_PID=$!
-trap 'kill "$DASH_PID" 2>/dev/null || true; log "exit status $?"' EXIT
+trap 'rc=$?; kill "$DASH_PID" 2>/dev/null || true; log "exit status $rc"' EXIT
 
 sleep 1
 if [[ -z ${NO_BROWSER:-} ]] && command -v xdg-open >/dev/null 2>&1 && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
@@ -93,15 +102,12 @@ if [[ -z ${NO_BROWSER:-} ]] && command -v xdg-open >/dev/null 2>&1 && [[ -n ${DI
 fi
 
 echo "Sleep and lid-close are blocked while the logger runs. Ctrl+C stops it."
+previous_csv="$(ls -1t "$LOG_DIR"/trip_*.csv 2>/dev/null | head -n 1 || true)"
 systemd-inhibit --what=sleep:idle:handle-lid-switch --who="obd-trip-logger" \
     --why="OBD-II trip logging" "$PY" "$ROOT/src/logger.py" "${LOGGER_ARGS[@]}" && LOGGER_RC=0 || LOGGER_RC=$?
 log "logger exit status $LOGGER_RC"
-if [[ $LOGGER_RC -ne 0 && -z ${NO_BIND:-} ]]; then
-    echo "If this is the wrong Bluetooth device, delete $MAC_FILE and start again to pick another one." >&2
-fi
-
 CSV="$(ls -1t "$LOG_DIR"/trip_*.csv 2>/dev/null | head -n 1 || true)"
-if [[ -z $CSV || $(wc -l < "$CSV") -lt 2 ]]; then
+if [[ -z $CSV || $CSV == "$previous_csv" || $(wc -l < "$CSV") -lt 2 ]]; then
     echo "No data was logged; nothing to summarize. Diagnostic log: $OBD_SESSION_LOG"
     exit 1
 fi
@@ -114,3 +120,4 @@ if [[ -z ${NO_BROWSER:-} ]] && command -v xdg-open >/dev/null 2>&1 && [[ -n ${DI
     xdg-open "$REPORT" >/dev/null 2>&1 || true
 fi
 echo "Diagnostic log: $OBD_SESSION_LOG"
+exit "$LOGGER_RC"

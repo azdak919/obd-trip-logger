@@ -112,10 +112,10 @@ def newest_log(log_dir: Path = LOG_DIR) -> Path | None:
 
 
 def running_mask(config: dict, columns: dict[str, list[float | None]], length: int) -> list[bool]:
-    """True where the engine runs (RPM above the configured floor). All True without RPM data."""
+    """Only a measured RPM above the configured floor confirms a running engine."""
     rpm = columns.get("RPM")
-    if not rpm or all(v is None for v in rpm):
-        return [True] * length
+    if not rpm:
+        return [False] * length
     floor = limits(config)["running_rpm"]
     return [v is not None and v > floor for v in rpm]
 

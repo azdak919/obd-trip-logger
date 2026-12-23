@@ -11,7 +11,12 @@ Icon=obd-trip-logger
 Terminal=true
 Categories=Utility;
 Keywords=OBD;OBD2;ELM327;car;auto;voiture;telemetry;télémétrie;trip;trajet;
-Actions=demo;trips;choose-adapter;diagnose;
+Actions=import;demo;trips;choose-adapter;diagnose;
+
+[Desktop Action import]
+Name=Import BlueDriver CSV
+Name[fr]=Importer un CSV BlueDriver
+Exec=@BIN@/obd-trip-logger import --hold
 
 [Desktop Action demo]
 Name=Rehearse without the car

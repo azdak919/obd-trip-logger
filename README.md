@@ -33,6 +33,36 @@ support lists of modes 06 and 09; those are read-only too.
 - A **Bluetooth Classic (SPP)** ELM327 adapter. BLE-only adapters do not work with `rfcomm`.
 - A car with an OBD-II port (most cars from 1996 in the US, 1998 in Canada, 2001 in the EU).
 
+### BlueDriver
+
+BlueDriver can pair and expose a serial port without speaking the ELM327
+protocol used by python-OBD. For **live logging on the laptop**, pair a
+Bluetooth Classic (SPP) adapter that supports ELM327 commands, then run
+`obd-trip-logger --choose-adapter`. A Bluetooth pairing alone does not
+confirm that the logger can read the car.
+
+For **offline reports with BlueDriver**, record Live Data in the BlueDriver
+phone app. Include Engine RPM, Vehicle Speed, Engine Coolant Temperature,
+Long Term Fuel Trim Bank 1 and Control Module Voltage if available. Share
+the session as CSV, transfer it to the laptop, then right-click the installed
+app and choose **Import BlueDriver CSV**, or run:
+
+```bash
+obd-trip-logger import "/path/to/Live Data.csv"
+# From the repository:
+.venv/bin/python src/bluedriver.py "/path/to/Live Data.csv"
+```
+
+Each import creates a separate BlueDriver folder under the trips directory
+with a converted CSV, a Markdown summary and an offline HTML report.
+The source file stays intact. The importer recognizes English sensor headings
+in UTF-8 or UTF-16 exports with a title, date and Time (s) column. It converts
+mph and °F to km/h and °C, lists skipped columns and leaves missing readings
+blank. If the export omits the start time, the report counts from 00:00.
+Use `--start 2026-01-16T15:00:09` after the filename to supply the local
+start time or override an unrecognized date. A CSV export does not provide
+live readings or trouble codes.
+
 ## Setup
 
 ```bash

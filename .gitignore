@@ -3,6 +3,7 @@ logs/*.md
 logs/*.json
 logs/*.json.tmp
 logs/*.html
+logs/BlueDriver_*/
 config/adapter.mac
 __pycache__/
 .venv/
