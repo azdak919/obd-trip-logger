@@ -30,7 +30,7 @@
 
   function formatNumber(value, digits) {
     if (value === null || value === undefined || Number.isNaN(value)) return "–";
-    return value.toLocaleString("en-CA", { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    return value.toLocaleString(document.documentElement.lang || "en-CA", { minimumFractionDigits: digits, maximumFractionDigits: digits })
       .replace("-", "−");
   }
 
@@ -213,7 +213,7 @@
       const values = y.filter(present);
       if (!values.length) {
         this.destroy();
-        this.plot.textContent = "No data yet";
+        this.plot.textContent = document.documentElement.lang.startsWith("fr") ? "En attente" : "No data yet";
         this.plot.classList.add("empty");
         this.plot.setAttribute("aria-label", `${this.meta.label}: no data`);
         this.showReadout(null);
@@ -254,9 +254,7 @@
         note.textContent = "mean";
         parts.push(note);
       } else {
-        let latest = null;
-        for (let i = this.y.length - 1; i >= 0; i--) if (present(this.y[i])) { latest = this.y[i]; break; }
-        strong.textContent = formatNumber(latest, this.meta.digits);
+        strong.textContent = formatNumber(this.y.at(-1), this.meta.digits);
       }
       this.readout.replaceChildren(...parts);
     }

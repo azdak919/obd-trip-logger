@@ -14,11 +14,13 @@ fi
 usage() {
     cat <<EOF
 usage: obd-trip-logger [trip|demo|trips|diagnose] [--choose-adapter] [--hold]
+       obd-trip-logger import [CSV] [--start YYYY-MM-DDTHH:MM:SS]
 
   trip              log a trip (default): adapter, dashboard, logger, report
   demo              rehearse with an emulated car
   trips             open the folder with the trips and reports
   diagnose          check the setup and save a troubleshooting file
+  import            analyze a BlueDriver Live Data CSV (opens a chooser if omitted)
   --choose-adapter  forget the saved adapter and pick it again
   --hold            wait for Enter before closing (used by the app menu)
 EOF
@@ -26,9 +28,14 @@ EOF
 
 HOLD=0
 CMD=trip
+IMPORT_ARGS=()
 for arg in "$@"; do
+    if [[ $CMD == import && $arg != --hold ]]; then
+        IMPORT_ARGS+=("$arg")
+        continue
+    fi
     case $arg in
-        trip|demo|trips|diagnose) CMD=$arg ;;
+        trip|demo|trips|diagnose|import) CMD=$arg ;;
         --choose-adapter) rm -f "$OBD_MAC_FILE" ;;
         --hold) HOLD=1 ;;
         -h|--help) usage; exit 0 ;;
@@ -58,6 +65,16 @@ fi
 
 if [[ $CMD == diagnose ]]; then
     "$APP/.venv/bin/python" "$APP/src/diagnose.py"
+elif [[ $CMD == import ]]; then
+    if (( ${#IMPORT_ARGS[@]} == 0 )); then
+        if command -v zenity >/dev/null && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+            file="$(zenity --file-selection --title='BlueDriver CSV' --file-filter='*.csv *.CSV')" || exit 1
+        else
+            read -rp "BlueDriver CSV path: " file || exit 1
+        fi
+        IMPORT_ARGS+=("$file")
+    fi
+    "$APP/.venv/bin/python" "$APP/src/bluedriver.py" "${IMPORT_ARGS[@]}"
 else
     "$APP/src/$CMD.sh"
 fi

@@ -69,7 +69,9 @@ def build_report(csv_path: Path, config: dict) -> str:
     columns = to_columns(data)
     facts = trip_facts(epoch_times(raw), columns)
     rpm_floor = limits(config)["running_rpm"]
-    running_rows = int((data["RPM"] > rpm_floor).sum()) if "RPM" in data else len(data)
+    running = "unknown (RPM not logged)"
+    if "RPM" in data and data["RPM"].notna().any():
+        running = f'{int((data["RPM"] > rpm_floor).sum())} rows'
 
     distance = facts["distance_km"]
     lines = [
@@ -79,7 +81,7 @@ def build_report(csv_path: Path, config: dict) -> str:
         f"- End: {raw['timestamp'].iloc[-1]}",
         f"- Duration: {facts['duration_s'] / 60:.1f} min, {len(raw)} rows, {facts['rate_hz']:.2f} rows/s",
         f"- Distance (from speed): {distance:.1f} km" if distance is not None else "- Distance: speed not logged",
-        f"- Engine running (RPM > {rpm_floor:g}): {running_rows} rows",
+        f"- Engine running (RPM > {rpm_floor:g}): {running}",
         "",
         "## Statistics",
         "",
